@@ -5,6 +5,12 @@ export interface SeaPoint { x: number; z: number }
 export interface SeaBounds { minX: number; maxX: number; minZ: number; maxZ: number }
 const EPSILON = .04;
 
+/** Ease along the shortest yaw arc, with the same response at any frame rate. */
+export function easeBoatHeading(current: number,target: number,dt: number,response: number): number {
+  const difference=Math.atan2(Math.sin(target-current),Math.cos(target-current));
+  return current+difference*(1-Math.exp(-response*Math.max(0,dt)));
+}
+
 /** Match the rendered dry terrain, then expand for the boat hull. Cached per streamed chunk. */
 export function islandBounds(site: Site): SeaBounds {
   const diameter=site.radius*2.75,step=diameter/36;

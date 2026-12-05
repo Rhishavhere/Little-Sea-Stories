@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SCENERY_SPACING } from '../src/game/oceanSettings.ts';
-import { crossesBounds, insideBounds, islandBounds, sailStep, waterPosition } from '../src/game/oceanNavigation.ts';
+import { crossesBounds, easeBoatHeading, insideBounds, islandBounds, sailStep, waterPosition } from '../src/game/oceanNavigation.ts';
 import { addressFor, allocateNearby, CELL_SIZE, CHUNK_CELLS, chooseArrival, densityAt, findDestination, guideAt, HOME, neighborhoodArrival, previewHeight, regionAt, showScenery, siteAt, siteFromId, sitesInChunk } from '../src/game/ocean.ts';
 
 test('procedural sites are independent of chunk generation order, including negative chunks',()=>{
@@ -15,7 +15,8 @@ test('procedural sites are independent of chunk generation order, including nega
 
 test('scenery thinning is stable, spaced, and leaves underlying address records intact',()=>{
   const sites=[];for(let z=-2;z<=2;z++)for(let x=-2;x<=2;x++)sites.push(...sitesInChunk(x,z));
-  const shown=sites.filter(showScenery);assert.ok(shown.length<sites.length);assert.ok(shown.length>0);
+  const shown=sites.filter(showScenery);assert.ok(shown.length<=sites.length);assert.ok(shown.length>0);
+  assert.deepEqual(shown.map(site=>site.id).sort(),sites.toReversed().filter(showScenery).map(site=>site.id).sort(),'visibility does not depend on traversal order');
   for(let i=0;i<shown.length;i++)for(let j=i+1;j<shown.length;j++)assert.ok(Math.hypot(shown[i].x-shown[j].x,shown[i].z-shown[j].z)>SCENERY_SPACING);
   for(const site of sites)assert.deepEqual(siteFromId(site.id),site,'thinning never changes existing slots');
 });
@@ -87,6 +88,18 @@ test('sailing is normalized and frame-rate independent in open water',()=>{
   for(let i=0;i<60;i++)sixty=sailStep(sixty,{x:1,z:0},7.5/60,[]);
   for(let i=0;i<30;i++)thirty=sailStep(thirty,{x:1,z:0},7.5/30,[]);
   assert.ok(Math.abs(sixty.x-thirty.x)<1e-8);
+});
+
+test('boat turns ease along the shortest arc and settle consistently at different frame rates',()=>{
+  const from=179*Math.PI/180,to=-179*Math.PI/180;
+  const eased=easeBoatHeading(from,to,1/60,8);
+  assert.ok(eased>from&&eased<181*Math.PI/180,'wraparound turns two degrees instead of spinning around');
+  let thirty=0,sixty=0;
+  for(let i=0;i<30;i++)thirty=easeBoatHeading(thirty,Math.PI/2,1/30,8);
+  for(let i=0;i<60;i++)sixty=easeBoatHeading(sixty,Math.PI/2,1/60,8);
+  assert.ok(Math.abs(thirty-sixty)<1e-10);
+  assert.ok(Math.abs(sixty-Math.PI/2)<.001);
+  assert.ok(easeBoatHeading(0,Math.PI/2,1/60,8)<Math.PI/2,'one frame does not snap to the target');
 });
 
 test('held courses go around bounding boxes, including a head-on approach, without tunneling',()=>{

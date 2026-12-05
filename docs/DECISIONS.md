@@ -80,4 +80,10 @@ This log distinguishes user direction from unapproved proposals. It summarizes t
 - User found the last scenery spacing too large and requested manual tuning instructions. Safe constants now live in src/game/oceanSettings.ts; initial spacing reduced from 55 to 38 without altering permanent sites. See OCEAN_TUNING.md.
 - User reports pushing the previous work; inspected repository head is 6ba3452 ocean view.
 
+## Steering feel refinement
+
+- User requested a calm translucent white filled circular cursor with a boat icon. Implemented as a native SVG cursor on desktop, with the same indicator during touch holds.
+- User requested smooth heading changes for WASD/arrows and island detours, superseding instant yaw. Shortest-arc exponential easing is frame-rate independent; BOAT_TURN_RESPONSE controls its softness. Safe routing remains unchanged and reduced-motion preference keeps instant yaw.
+- Preserve the user's manually tuned settings: scenery spacing 15, boat speed 10, scale .7, and steering lookahead 12. Git commits/pushes remain manual per their latest preference.
+
 Update this log when the user chooses an option; update the context and relevant design document at the same time.

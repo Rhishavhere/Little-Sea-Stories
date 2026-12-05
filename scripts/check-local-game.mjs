@@ -57,7 +57,7 @@ try{
   assert.equal(await page.locator('[data-testid="ocean-host"]').getAttribute('data-destination-id'),farId,'searched island is highlighted');
 
   // Continuous keyboard steering, no movement while typing, and release/blur safety.
-  const liveBoat=()=>page.locator('[data-testid="ocean-host"]').evaluate(host=>({x:Number(host.dataset.boatX),z:Number(host.dataset.boatZ),heading:Number(host.dataset.boatHeading)}));
+  const liveBoat=()=>page.locator('[data-testid="ocean-host"]').evaluate(host=>({x:Number(host.dataset.boatX),z:Number(host.dataset.boatZ)}));
   await searchIsland('sample-lantern');
   const startSailing=await liveBoat();await page.keyboard.down('w');await page.waitForTimeout(900);await page.keyboard.up('w');await page.waitForTimeout(100);
   const sailed=await liveBoat();assert.ok(Math.hypot(sailed.x-startSailing.x,sailed.z-startSailing.z)>2,'holding W continuously moves the boat');assert.ok(sailed.z<startSailing.z,'W goes toward the screen top');
@@ -180,7 +180,9 @@ try{
   assert.equal(await page.getByRole('button',{name:'Create an island',exact:true}).isVisible(),true);
   await searchIsland('sample-lantern');const touchOrigin=await liveBoat();
   await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:325,y:610,id:0}]});await page.waitForTimeout(900);
+  assert.equal(await page.locator('.sea-steer-cursor').isVisible(),true,'touch hold displays the boat cursor');
   await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await page.waitForTimeout(100);
+  assert.equal(await page.locator('.sea-steer-cursor').isVisible(),false,'touch release clears the cursor');
   const touchEnd=await liveBoat();assert.ok(Math.hypot(touchEnd.x-touchOrigin.x,touchEnd.z-touchOrigin.z)>2,'phone hold steers without dragging');
   await page.waitForTimeout(200);assert.deepEqual(await liveBoat(),touchEnd,'touch release stops sailing');
   await searchIsland('sample-lantern');const mobilePoint=await islandPoint('sample-lantern');

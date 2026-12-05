@@ -2,7 +2,7 @@
 
 ## Collaboration and constraints
 
-Latest Git preference: user handles commits and pushes manually. Announce tested checkpoints and suggest a commit message; stop retrying Git writes or asking for broader permissions. The boat-navigation change is ready to commit (23 tests, production build, and expanded browser behavior checks passed).
+Latest Git preference: user handles commits and pushes manually. Announce tested checkpoints and suggest a commit message; stop retrying Git writes or asking for broader permissions. The cursor/smooth-turning refinement is ready to commit (24 tests, production build, and expanded browser behavior checks passed).
 
 The user named the game Little Sea Stories and authorized building the local ocean loop after accepting the Three.js editor prototype. They own visual review: no agent-generated screenshots or independent visual assessment. Inspect supplied screenshots when explicitly requested; the current ocean screenshot was read on that basis. Functional/build/DOM checks are fine. They authorized Git branches, commits, and pushes; the current branch is feature/local-ocean-loop, created by the user after sandbox Git writes failed.
 
@@ -34,14 +34,16 @@ Latest ocean mechanic supersedes decorative boat/drag navigation: continuous WAS
 
 ## Code and checks
 
+Latest refinement: translucent white circular boat cursor for desktop steering and the held touch position. Heading now eases on the shortest arc for keyboard/pointer movement and collision detours; tune BOAT_TURN_RESPONSE (8). Positional movement and collision routing remain unchanged; no bob/roll/paddling. User's manual tuning is preserved: scenery spacing 15, speed 10, scale .7, lookahead 12. The configurable scenery test allows all candidates to remain visible when spacing is below their separation.
+
 src/App.tsx is the routing/repository shell. src/features/island/IslandEditor.tsx contains the extracted editor with injected save/place callbacks. src/features/ocean/Ocean.tsx and ocean.css contain sea UI. src/game/OceanWorld.ts streams merged procedural chunk geometry. src/game/ocean.ts holds deterministic geography/addresses/allocation. src/services/localRepository.ts handles IndexedDB, migration, and recovery.
 
 Native hash routes support reload/back navigation for this local milestone. No new packages were needed; planned Router/Zustand/TanStack Query are not installed yet. Online repositories remain future work, not an excuse for a renderer rewrite.
 
-23 domain/camera/geography/navigation tests pass, including normalized sailing and collision detours. TypeScript/production build and the expanded Edge behavior suite pass, including keyboard and hold sailing, release/blur safety, typing isolation, actual bounds avoidance, phone hold/tap input, random arrivals, compass/jump search, real hover/click visits, noninteractive scenery, multiple drafts/reload, editor tools/history/pinch, nearby allocation, fixed update addresses, draft/snapshot separation, backups/recovery, restored camera, concurrent placements, sample edit protection, and legacy migration. No automated screenshots or real-device performance claim. Three.js chunk-size advisory remains.
+24 domain/camera/geography/navigation tests pass, including normalized sailing, shortest-arc frame-independent heading easing, and collision detours. TypeScript/production build and the expanded Edge behavior suite pass, including keyboard and hold sailing, release/blur safety, typing isolation, actual bounds avoidance, phone hold/tap input and cursor cleanup, random arrivals, compass/jump search, real hover/click visits, noninteractive scenery, multiple drafts/reload, editor tools/history/pinch, nearby allocation, fixed update addresses, draft/snapshot separation, backups/recovery, restored camera, concurrent placements, sample edit protection, and legacy migration. No automated screenshots or real-device performance claim. Three.js chunk-size advisory remains.
 
 Desktop server remains http://127.0.0.1:5173/. The LAN server was stopped at the user's request; do not restart it without a new request. Designs/addresses are browser-local; export/import moves designs, not global ownership or the sea catalogue.
 
 ## Next
 
-User reports pushing all previous changes; latest inspected commit is 6ba3452 ocean view. Checkpoint the sailing change if sandbox permits. The user should review sailing speed, spacing, detours, and mobile hold feel. Subsequent work connects the backend/account-at-publish flow, public guestbooks/moderation/metrics, and release hardening. Keep the game name and documentation current; consult MAIN_GAME_PLAN.md and DECISIONS.md for design history.
+User handles Git checkpoints manually. The user should review the circular boat cursor and smooth turning, including mobile holds and island detours. Subsequent work connects the backend/account-at-publish flow, public guestbooks/moderation/metrics, and release hardening. Keep the game name and documentation current; consult MAIN_GAME_PLAN.md and DECISIONS.md for design history.
