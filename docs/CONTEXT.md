@@ -2,7 +2,7 @@
 
 ## Collaboration and constraints
 
-The user named the game Little Sea Stories and authorized building the local ocean loop after accepting the Three.js editor prototype. They own ALL visual review: no screenshots or agent visual assessment. Functional/build/DOM checks are fine. They authorized Git branches, commits, and pushes; the current branch is feature/local-ocean-loop, created by the user after sandbox Git writes failed.
+The user named the game Little Sea Stories and authorized building the local ocean loop after accepting the Three.js editor prototype. They own visual review: no agent-generated screenshots or independent visual assessment. Inspect supplied screenshots when explicitly requested; the current ocean screenshot was read on that basis. Functional/build/DOM checks are fine. They authorized Git branches, commits, and pushes; the current branch is feature/local-ocean-loop, created by the user after sandbox Git writes failed.
 
 Use free Vercel/Supabase for the eventual very small invited beta. No paid upgrades or cloud provisioning/deployment is authorized merely by that choice. Assets and all custom GLB/catalogue/preview pipeline work are explicitly deferred; the current procedural models are approved.
 
@@ -22,7 +22,9 @@ See LOCAL_SEA_MILESTONE.md. The home screen is now a streamed procedural ocean, 
 
 Multiple drafts persist in IndexedDB, behind LocalIslandRepository. The old ocenia.island.v1 save is migrated without deleting it. A synchronous temporary recovery journal protects pending edits before asynchronous storage acknowledgement. My islands resumes drafts separately. Each draft and placed visit snapshot are separate; draft autosaves never update the placed island silently.
 
-Explicit local-testing exception requested by user: Place in local sea automatically assigns a nearby unoccupied procedural site, centered near the creation origin. It saves a local snapshot and returns to exploration. Update in local sea keeps that address and updates the snapshot. This is not online publication or an account substitute. Initial arrival is fixed for repeatable testing; production random dense/sparse arrivals and backend allocation remain planned.
+Latest ocean polish: no story-list sidebar, closer framing targeting roughly two or three islands in dense scenery, deterministic scenery thinning without moving existing addresses, smooth asymmetric terrain previews, warm shadows, shoreline water shading, and a decorative center boat. Actual placed islands are never hidden to enforce a count. Search by address/ID/link offers compass guidance without movement or a jump into nearby waters, with persistent target highlight. Fresh ocean entries start near a random placed island, avoiding the previous arrival when possible; direct island/editor links and same-session camera return are preserved. This supersedes fixed test starts and arbitrary dense/sparse entries. Search/arrival use local metadata until the server catalogue exists.
+
+Explicit local-testing exception requested by user: Place in local sea automatically assigns a nearby unoccupied procedural site, centered near the creation origin. It saves a local snapshot and returns near that island. Update in local sea keeps that address and updates the snapshot. This is not online publication or an account substitute. Backend allocation and server-side arrival selection remain planned.
 
 Accepted editor remains: 97 x 97 heightfield, animated shader water, soft lighting, existing procedural decorations, main note/five story flags, undo/redo, import/export. Pan Y is inverted. Carve land retains internal water tool ID. Orbit uses horizontal drag or right-drag in Pan mode, limited to 45 degrees either side of original view, fixed elevation/no roll/rear view. No rotation slider.
 
@@ -32,7 +34,7 @@ src/App.tsx is the routing/repository shell. src/features/island/IslandEditor.ts
 
 Native hash routes support reload/back navigation for this local milestone. No new packages were needed; planned Router/Zustand/TanStack Query are not installed yet. Online repositories remain future work, not an excuse for a renderer rewrite.
 
-15 domain/camera/geography tests pass. TypeScript/production build and the expanded Edge behavior suite pass, including real hover/click and touch visits, noninteractive scenery, multiple drafts/reload, editor tools/history/pinch, nearby allocation, fixed update addresses, draft/snapshot separation, backups/recovery, restored camera, concurrent placements, sample edit protection, and legacy migration. No screenshots/visual review or real-device performance claim. Three.js chunk-size advisory remains.
+20 domain/camera/geography tests pass. TypeScript/production build and the expanded Edge behavior suite pass, including random arrivals, compass/jump search, real hover/click and touch visits, noninteractive scenery, multiple drafts/reload, editor tools/history/pinch, nearby allocation, fixed update addresses, draft/snapshot separation, backups/recovery, restored camera, concurrent placements, sample edit protection, and legacy migration. No automated screenshots or real-device performance claim. Three.js chunk-size advisory remains.
 
 Desktop server remains http://127.0.0.1:5173/. The LAN server was stopped at the user's request; do not restart it without a new request. Designs/addresses are browser-local; export/import moves designs, not global ownership or the sea catalogue.
 

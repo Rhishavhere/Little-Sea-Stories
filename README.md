@@ -19,7 +19,8 @@ Open the local address printed by Vite (normally http://127.0.0.1:5173/). The se
 2. Use **Create an island**, choose a name/template, and build. Drafts autosave locally; **My islands** lets you resume each one independently.
 3. Use **Place in local sea** to give a creation an automatic nearby address and a visitable local snapshot. This does not publish it online or create an account.
 4. Visit your island from the sea, then choose **Edit island** to return to its draft. Draft edits affect the sea copy only when you choose **Update in local sea**.
-5. **Return to the sea** restores your ocean camera. **Explore farther** takes you to the next sample neighborhood; you can also drag across the water yourself.
+5. **Return to the sea** restores your ocean camera. A fresh game entry starts near a randomly selected placed story; **Find another story** takes you near another one. The little boat stays at the center as you drag across the sea.
+6. **Search islands** accepts an island ID, shared island link, or address. **Use compass** points toward it without moving you; **Jump to neighborhood** arrives in nearby waters. The target stays highlighted until cleared. Search currently covers this device's local sea only.
 
 For a phone on the same Wi-Fi, run `npm run dev:lan` and open the **Network** address Vite prints (port 5174). Keep the computer/server running. Browser-local saves are separate for each device and address; use Export/Import to move an island between them.
 

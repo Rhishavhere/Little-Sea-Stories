@@ -20,31 +20,54 @@ async function waitSaved(id,field,value){
 }
 const oceanReady=()=>page.waitForSelector('[data-testid="ocean-host"][data-ready="true"]');
 const editorReady=()=>page.waitForSelector('[data-testid="world-host"][data-ready="true"]');
+const seaView=()=>page.evaluate(async()=>{const {localRepository}=await import('/src/services/localRepository.ts');return localRepository.readView();});
+async function searchIsland(query,mode='jump'){
+  await page.getByRole('button',{name:'Search islands',exact:true}).click();
+  await page.getByRole('textbox',{name:'Island address or ID',exact:true}).fill(query);
+  await page.getByRole('button',{name:'Find island',exact:true}).click();
+  await page.getByRole('button',{name:mode==='jump'?'Jump to neighborhood':'Use compass',exact:false}).click();
+  await page.waitForTimeout(650);
+}
+async function islandPoint(id){
+  await page.waitForTimeout(500);
+  return page.evaluate(async id=>{
+    const {localRepository}=await import('/src/services/localRepository.ts');const {siteFromId,OCEAN_HALF_HEIGHT}=await import('/src/game/ocean.ts');
+    const entry=(await localRepository.list()).find(entry=>entry.id===id),site=siteFromId(entry.siteId),view=await localRepository.readView();
+    const scale=innerHeight/(OCEAN_HALF_HEIGHT*2)*view.zoom;
+    return {x:innerWidth/2+(site.x-view.x)*scale,y:innerHeight/2+(site.z-view.z)*(120/Math.hypot(120,85))*scale};
+  },id);
+}
+async function visitIsland(id){await searchIsland(id);const p=await islandPoint(id);await page.mouse.click(p.x,p.y);await editorReady();}
 
 try{
   await page.goto(url);await oceanReady();
   assert.match(await page.title(),/Little Sea Stories/);
   let records=await entries();assert.equal(records.filter(entry=>entry.kind==='sample').length,3);
   const chunkCount=await page.locator('[data-testid="ocean-host"]').getAttribute('data-loaded-chunks');assert.ok(Number(chunkCount)>0&&Number(chunkCount)<30,'ocean streams a bounded neighborhood');
-  assert.ok(Number(await page.locator('[data-testid="ocean-host"]').getAttribute('data-scenery-count'))>10);
+  assert.equal(await page.locator('[data-testid="ocean-host"]').getAttribute('data-boat-present'),'true');
+  assert.ok(Number(await page.locator('[data-testid="ocean-host"]').getAttribute('data-visible-islands'))<=3,'arrival shows a small number of islands');
+  assert.equal(await page.getByRole('complementary',{name:'Explore the sea'}).count(),0,'left story list is removed');
+  const firstArrival=await page.locator('[data-testid="ocean-host"]').getAttribute('data-destination-id');assert.ok(records.some(entry=>entry.id===firstArrival&&entry.siteId&&entry.publishedName));
+  await page.reload();await oceanReady();const nextArrival=await page.locator('[data-testid="ocean-host"]').getAttribute('data-destination-id');assert.notEqual(nextArrival,firstArrival,'new entry starts near a different published destination');
+
+  await page.waitForTimeout(650);const compassOrigin=await seaView();
+  const farId=nextArrival==='sample-tide'?'sample-lantern':'sample-tide';await searchIsland(farId,'compass');
+  assert.deepEqual(await seaView(),compassOrigin,'compass does not teleport the player');
+  await page.getByRole('status',{name:/Compass toward/}).waitFor();
+  assert.equal(await page.locator('[data-testid="ocean-host"]').getAttribute('data-destination-id'),farId,'searched island is highlighted');
 
   // Locate and click an actual destination through the canvas (not a mock click).
-  await page.getByRole('button',{name:'Locate The light we leave',exact:true}).click();
-  await page.mouse.move(720,450);await page.getByRole('tooltip',{name:'Island information'}).waitFor();
-  await page.mouse.click(720,450);await editorReady();
+  await searchIsland('sample-lantern');const firstPoint=await islandPoint('sample-lantern');
+  await page.mouse.move(firstPoint.x,firstPoint.y);await page.getByRole('tooltip',{name:'Island information'}).waitFor();
+  await page.mouse.click(firstPoint.x,firstPoint.y);await editorReady();
   await page.getByRole('heading',{name:'The light we leave',exact:true}).waitFor();
   assert.equal(await page.getByRole('region',{name:'Island editor'}).count(),0,'visitors cannot edit');
   await page.keyboard.press('Escape');assert.equal(await page.getByRole('region',{name:'Island editor'}).count(),0,'Escape cannot unlock a sample');
   await page.getByRole('button',{name:'Creator’s note'}).click();await page.getByRole('dialog').getByText(/The light stays on, even when nobody is expected/).waitFor();await page.getByRole('button',{name:'Back to the island',exact:true}).click();
   await page.getByRole('button',{name:'Return to the sea',exact:true}).click();await oceanReady();
 
-  // Center on an unoccupied procedural site. Clicking scenery must do nothing.
-  const scenery=await page.evaluate(async()=>{
-    const {localRepository}=await import('/src/services/localRepository.ts');const {sitesInChunk}=await import('/src/game/ocean.ts');
-    const occupied=new Set((await localRepository.list()).map(entry=>entry.siteId));const site=sitesInChunk(0,0).find(site=>!occupied.has(site.id));
-    await localRepository.saveView({x:site.x,z:site.z,zoom:1});return site;
-  });
-  await page.reload();await oceanReady();await page.mouse.click(720,450);
+  // The center boat/empty water must never open an editor or a claim flow.
+  await page.waitForTimeout(650);const scenery=await seaView();await page.mouse.click(720,450);
   assert.equal(await page.getByRole('dialog',{name:'Somewhere to call your own.'}).count(),0);
   assert.equal(await page.locator('[data-testid="ocean-canvas"]').count(),1,'scenery does not open an editor');
 
@@ -89,7 +112,9 @@ try{
   const site=await page.evaluate(async siteId=>{const {siteFromId}=await import('/src/game/ocean.ts');return siteFromId(siteId);},placed.siteId);
   assert.ok(Math.hypot(site.x-scenery.x,site.z-scenery.z)<150,'created island is automatically placed nearby');
   const fixedSnapshot=await publication(id);assert.equal(fixedSnapshot.points.length,1);
-  await page.getByRole('button',{name:'Visit A browser test island',exact:true}).click();await editorReady();
+  const address=await page.evaluate(async siteId=>{const {addressFor}=await import('/src/game/ocean.ts');return addressFor(siteId);},placed.siteId);
+  await searchIsland(address,'compass');assert.equal(await page.locator('[data-testid="ocean-host"]').getAttribute('data-destination-id'),id,'canonical addresses resolve to placed creations');
+  await visitIsland(id);
   assert.equal(await page.getByRole('region',{name:'Island editor'}).count(),0);
   await page.getByRole('button',{name:/01 A small discovery/}).click();await page.getByText('These words belong to a place.',{exact:true}).waitFor();await page.getByRole('button',{name:'Back to the island',exact:true}).click();
   await page.getByRole('button',{name:'Edit island',exact:true}).click();await editorReady();
@@ -117,7 +142,7 @@ try{
   await page.getByRole('button',{name:'Return to the sea',exact:true}).click();await oceanReady();
   await page.locator('[data-testid="ocean-canvas"]').focus();await page.keyboard.press('ArrowRight');await page.keyboard.press('ArrowUp');await page.waitForTimeout(700);
   const viewBefore=await page.evaluate(async()=>{const {localRepository}=await import('/src/services/localRepository.ts');return localRepository.readView();});
-  await page.getByRole('button',{name:'Visit The light we leave',exact:true}).click();await editorReady();await page.getByRole('button',{name:'Return to the sea',exact:true}).click();await oceanReady();await page.waitForTimeout(650);
+  await page.evaluate(()=>{location.hash='/island/sample-lantern';});await editorReady();await page.getByRole('button',{name:'Return to the sea',exact:true}).click();await oceanReady();await page.waitForTimeout(650);
   const viewAfter=await page.evaluate(async()=>{const {localRepository}=await import('/src/services/localRepository.ts');return localRepository.readView();});assert.deepEqual(viewAfter,viewBefore,'returning restores the same ocean camera');
 
   // Repository integrity under simultaneous local allocation, using real IndexedDB.
@@ -132,8 +157,8 @@ try{
 
   await page.setViewportSize({width:390,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
   assert.equal(await page.getByRole('button',{name:'Create an island',exact:true}).isVisible(),true);
-  await page.getByRole('button',{name:'Locate The light we leave',exact:true}).click();
-  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:195,y:422,id:0}]});await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  await searchIsland('sample-lantern');const mobilePoint=await islandPoint('sample-lantern');
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:mobilePoint.x,y:mobilePoint.y,id:0}]});await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
   await page.getByRole('dialog',{name:'Island information',exact:true}).waitFor();
   const touchButton=await page.getByRole('button',{name:'Visit this island',exact:true}).boundingBox();
   await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:touchButton.x+touchButton.width/2,y:touchButton.y+touchButton.height/2,id:0}]});await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});

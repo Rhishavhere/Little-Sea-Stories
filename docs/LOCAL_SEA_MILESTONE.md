@@ -8,7 +8,11 @@ The feature branch is `feature/local-ocean-loop`. The host sandbox cannot write 
 
 ## Playable loop
 
-The app opens on the ocean. It contains deterministic procedural silhouettes, two sample neighborhoods, three explicitly labeled sample stories, and any islands this browser has placed. Scenery is not clickable. Real sample/local destinations have a small flag/ring, show identity on desktop hover, and open the actual island on click. Touch uses a tap information card and Visit action. A nearby-stories list provides a keyboard-accessible alternative.
+The app opens on the ocean near a randomly chosen placed island, avoiding the previous arrival when multiple destinations exist. It contains deterministic procedural previews, two sample neighborhoods, three explicitly labeled sample stories, and any islands this browser has placed. Scenery is not clickable. Real sample/local destinations have a small flag/ring, show identity on desktop hover, and open the actual island on click. Touch uses a tap information card and Visit action. The persistent story-list sidebar has been removed. Search provides named, keyboard-accessible destination actions.
+
+The closer orthographic framing targets about two or three islands per screen in dense scenery. Deterministic minimum-spacing thinning applies only to empty scenery: it does not delete addressable sites or hide placed islands. Actual content is never concealed to enforce a strict screen count. A small procedural rowboat stays at the camera center, with gentle bobbing; it identifies the player's position but is not a sailing controller.
+
+Search accepts island IDs, site IDs, shared island links, and region addresses. Only placed local/sample metadata is searchable. Use compass selects a target without moving the camera and shows a slowly pulsing edge direction indicator while it is offscreen. Jump to neighborhood places the boat in nearby water in that region; it does not open the island automatically. A warm ring highlights the target, which persists across visits until cleared. Find another story chooses another placed destination. Normal reloads randomize arrival; direct island/editor links are honored, and returning from a visit restores the same-session ocean camera.
 
 Create Island is independent of the scenery. It creates a local draft and opens the name/template/editor. Multiple drafts are stored separately and can be resumed in My islands. No signup, anonymous backend account, site selection, or network upload is involved.
 
@@ -22,11 +26,12 @@ Visits are read-only, including keyboard shortcuts and import/template controls.
 - Smooth seeded value-noise density creates organic dense/sparse areas.
 - Sites use jittered 30-unit candidate cells; some candidates are omitted according to density. Jitter and bounded silhouettes provide separation without dependence on neighboring chunk load order.
 - Four-by-four cell streaming chunks cover 120 world units. Only chunks needed for the camera plus padding are loaded; distant chunk geometry is disposed.
-- Sand, grass, and tiny tree geometry are merged by material within each chunk to reduce draw calls. Full authored terrain is not rendered in the ocean.
+- Smooth asymmetric heightfields create coves, sandy slopes, and raised grassy cores; seeded trees give the previews volume. Terrain and tree geometry are merged by material within each chunk. Warm directional lighting and shadow maps ground the previews. Full authored terrain is not rendered in the ocean.
+- The water shader shares the preview coastline profile for shallow-water tint and gentle shoreline foam around nearby sites. This is an artistic surface treatment, not physical water simulation or reflections.
 - Region IDs are stable integer-grid addresses over 360-unit regions; display names are seeded labels. Regions and chunks are separate concepts.
 - Local IDs/slot bindings are persisted. The local allocator chooses among nearby available candidates and never relocates an already placed island.
 
-Initial/home arrival is intentionally fixed for repeatable local testing; the second neighborhood has a travel button. Random dense/sparse arrival policies and wider production allocation remain future work. Navigable coordinates are bounded to ±50,000 for numeric and testing safety; the interface streams continuously within that range and does not load a giant world upfront.
+Fresh ocean entries select a valid placed story, with a water offset that keeps it nearby and the boat off land. Local placement similarly returns near the just-placed island. Wider production allocation remains future work. Navigable coordinates are bounded to ±50,000 for numeric and testing safety; the interface streams continuously within that range and does not load a giant world upfront.
 
 ## Storage
 
@@ -61,12 +66,12 @@ The local milestone uses native hash routes (`#/ocean`, `#/island/<id>`, `#/isla
 
 ## Verification
 
-`npm test` passes 15 domain/camera/geography tests. TypeScript and the Vite production build pass. Headless Edge checks cover actual ocean hover/click, noninteractive scenery, resumable drafts, terrain tools/history/pinch, story points, nearby placement, fixed update addresses, draft/snapshot separation, multiple drafts, JSON backups, recovery journals, restored ocean camera, concurrent allocation, sample edit protection, touch visits, and legacy migration. No screenshots or agent visual review are performed.
+`npm test` covers domain/camera/geography behavior plus scenery thinning, preview profiles, valid arrivals, address resolution, and compass positioning. Headless Edge checks cover random arrivals, compass/jump behavior, actual ocean hover/click, noninteractive scenery, resumable drafts, terrain tools/history/pinch, story points, nearby placement, fixed update addresses, draft/snapshot separation, multiple drafts, JSON backups, recovery journals, restored ocean camera, concurrent allocation, sample edit protection, touch visits, and legacy migration. Automated checks take no screenshots; the user's supplied ocean screenshot was inspected at their explicit request.
 
 No real-device frame-rate or production-load claim is made. The existing Three.js bundle-size advisory remains. The desktop-only dev server is available at `http://127.0.0.1:5173/`; LAN stays stopped unless the user asks to restart it.
 
 ## Still not built
 
-Supabase accounts/storage, account-at-publish handoff, globally visible islands, public guestbooks, moderation services, production regional links, online counts, payments, manually controlled sailing, production random spawn selection, and custom asset tooling. Existing procedural models remain. Local draft/site limits are testing behavior, not paid entitlements or server authorization.
+Supabase accounts/storage, account-at-publish handoff, globally visible islands, public guestbooks, moderation services, globally resolved regional links, online counts, payments, manually controlled sailing, server-side arrival selection, and custom asset tooling. Existing procedural models remain. Local draft/site limits are testing behavior, not paid entitlements or server authorization.
 
 The next review belongs to the user: sea scale, densities, marker readability, travel feel, transition pacing, and whether the create/return/visit loop feels coherent. Then connect the online repository while preserving the local-first guarantees.

@@ -1,5 +1,5 @@
 import { clone, createIsland, parseIsland, STORAGE_KEY, uid, type Island, type Template } from '../game/island';
-import { allocateNearby, FAR_SHORE, HOME, type OceanView } from '../game/ocean';
+import { allocateNearby, FAR_SHORE, HOME, OCEAN_MAX_ZOOM, OCEAN_MIN_ZOOM, type OceanView } from '../game/ocean';
 
 export interface IslandEntry {
   id: string;
@@ -152,7 +152,7 @@ export class LocalIslandRepository {
     const db = await this.open(); const tx = db.transaction('settings', 'readonly');
     const record = await request<{key:string;value:OceanView} | undefined>(tx.objectStore('settings').get('ocean-view'));
     const value = record?.value;
-    return value && Number.isFinite(value.x) && Number.isFinite(value.z) && Number.isFinite(value.zoom) ? { x: Math.max(-50000, Math.min(50000, value.x)), z: Math.max(-50000, Math.min(50000, value.z)), zoom: Math.max(0.65, Math.min(2.8, value.zoom)) } : null;
+    return value && Number.isFinite(value.x) && Number.isFinite(value.z) && Number.isFinite(value.zoom) ? { x: Math.max(-50000, Math.min(50000, value.x)), z: Math.max(-50000, Math.min(50000, value.z)), zoom: Math.max(OCEAN_MIN_ZOOM, Math.min(OCEAN_MAX_ZOOM, value.zoom)) } : null;
   }
   async saveView(value: OceanView): Promise<void> {
     const db = await this.open(); const tx = db.transaction('settings', 'readwrite'); const done = completed(tx);

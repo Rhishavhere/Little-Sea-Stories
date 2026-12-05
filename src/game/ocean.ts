@@ -6,10 +6,14 @@ export const CHUNK_SIZE = CELL_SIZE * CHUNK_CELLS;
 export const REGION_SIZE = CHUNK_SIZE * 3;
 export const HOME = { x: 45, z: 45 };
 export const FAR_SHORE = { x: 345, z: -75 };
+export const OCEAN_HALF_HEIGHT = 19;
+export const OCEAN_MIN_ZOOM = 1;
+export const OCEAN_MAX_ZOOM = 2.6;
 
 export interface OceanView { x: number; z: number; zoom: number }
 export interface Site { id: string; cellX: number; cellZ: number; x: number; z: number; radius: number; seed: number; regionId: string }
 export interface OceanDestination { id: string; siteId: string; name: string; author: string; kind: 'local' | 'sample' }
+export interface SeaGuide { x: number; y: number; angle: number; onScreen: boolean; distance: number }
 
 export function randomAt(x: number, z: number, salt = 0): number {
   let n = Math.imul(x | 0, 374761393) ^ Math.imul(z | 0, 668265263) ^ WORLD_SEED ^ salt;
@@ -84,4 +88,66 @@ export function addressFor(siteId: string): string {
   const site = siteFromId(siteId);
   if (!site) return 'Not placed yet';
   return `${regionName(site.regionId)} · ${site.cellX}, ${site.cellZ}`;
+}
+
+/** Thin only unowned scenery, not the permanent site catalogue or existing addresses. */
+export function showScenery(site: Site): boolean {
+  const priority=randomAt(site.cellX,site.cellZ,1301);
+  for(let dz=-2;dz<=2;dz++)for(let dx=-2;dx<=2;dx++){
+    if(dx===0&&dz===0)continue;
+    const neighbor=siteAt(site.cellX+dx,site.cellZ+dz);
+    if(!neighbor||Math.hypot(neighbor.x-site.x,neighbor.z-site.z)>55)continue;
+    const other=randomAt(neighbor.cellX,neighbor.cellZ,1301);
+    if(other<priority||(other===priority&&neighbor.id<site.id))return false;
+  }
+  return true;
+}
+
+/** Smooth, asymmetric coves and headlands; kept shared by preview terrain and water shading. */
+export function previewHeight(site: Site, x: number, z: number): number {
+  const rotation=site.seed*Math.PI*2,cos=Math.cos(rotation),sin=Math.sin(rotation);
+  const dx=x-site.x,dz=z-site.z;
+  const px=(dx*cos+dz*sin)/(1.02+site.seed*.1),pz=(-dx*sin+dz*cos)/(.72+site.seed*.13);
+  const angle=Math.atan2(pz,px),distance=Math.hypot(px,pz)/site.radius;
+  const notch=Math.exp(-Math.pow(Math.atan2(Math.sin(angle-site.seed*5),Math.cos(angle-site.seed*5)),2)*5);
+  const coast=1+.13*Math.sin(angle*3+site.seed*15)+.07*Math.sin(angle*5-site.seed*11)-.22*notch;
+  return Math.max(-.5,Math.min(1.4,(coast-distance)*3.4))+.035*Math.sin(px*.8+site.seed*9)*Math.sin(pz*.7);
+}
+
+export function neighborhoodArrival(site: Site): OceanView {
+  const minX=Math.floor(site.x/REGION_SIZE)*REGION_SIZE,minZ=Math.floor(site.z/REGION_SIZE)*REGION_SIZE;
+  const offset=site.radius+8;
+  const z=site.z+offset<minZ+REGION_SIZE-3?site.z+offset:site.z-offset;
+  return {x:Math.max(minX+3,Math.min(minX+REGION_SIZE-3,site.x+(site.seed-.5)*3)),z:Math.max(minZ+3,Math.min(minZ+REGION_SIZE-3,z)),zoom:1};
+}
+
+export function chooseArrival(destinations: readonly OceanDestination[], previousId: string | null, random: number): OceanDestination | null {
+  const available=destinations.filter(destination=>siteFromId(destination.siteId));
+  const different=available.filter(destination=>destination.id!==previousId);
+  const pool=different.length?different:available;
+  return pool.length?pool[Math.min(pool.length-1,Math.max(0,Math.floor(random*pool.length)))]:null;
+}
+
+const normalizeAddress=(value: string)=>value.normalize('NFKD').toLowerCase().replace(/[^a-z0-9-]/g,'');
+export function findDestination(destinations: readonly OceanDestination[], query: string): OceanDestination | null {
+  const trimmed=query.trim();if(!trimmed)return null;
+  const link=/[\/#]island\/([a-z0-9-]+)/i.exec(trimmed);
+  const lookup=(link?.[1]??trimmed).toLowerCase();
+  return destinations.find(destination=>{
+    if(destination.id.toLowerCase()===lookup||destination.siteId.toLowerCase()===lookup)return true;
+    const site=siteFromId(destination.siteId);if(!site)return false;
+    const coordinates=/(-?\d+)\s*,\s*(-?\d+)\s*\)?$/.exec(trimmed);
+    if(!coordinates||Number(coordinates[1])!==site.cellX||Number(coordinates[2])!==site.cellZ)return false;
+    const prefix=normalizeAddress(trimmed.slice(0,coordinates.index));
+    return !prefix||prefix===normalizeAddress(regionName(site.regionId))||prefix===normalizeAddress(site.regionId);
+  })??null;
+}
+
+export function guideAt(screenX: number,screenY: number,width: number,height: number,distance: number): SeaGuide {
+  const dx=screenX-width/2,dy=screenY-height/2;
+  const inside=screenX>=28&&screenX<=width-28&&screenY>=100&&screenY<=height-90;
+  const horizontal=(width/2-28)/Math.max(Math.abs(dx),.001);
+  const vertical=(dy<0?height/2-100:height/2-90)/Math.max(Math.abs(dy),.001);
+  const scale=Math.max(0,Math.min(horizontal,vertical,1));
+  return {x:width/2+dx*scale,y:height/2+dy*scale,angle:Math.atan2(dy,dx)*180/Math.PI+90,onScreen:inside,distance};
 }

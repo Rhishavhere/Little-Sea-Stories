@@ -4,6 +4,12 @@ This guide describes the local browser prototype we actually have. It is not a d
 
 The game now also has a local ocean and multiple saved islands. See [the local sea milestone](LOCAL_SEA_MILESTONE.md) for the chunk renderer, nearby addresses, draft/snapshot separation, routing, and migration. Custom asset/pipeline work is deferred; its sections below are future guidance.
 
+The discovery ocean uses `src/game/OceanWorld.ts`, separate from the detailed island renderer described below. Each visible preview is a small smooth heightfield whose seeded outline combines stretching, curved lobes, and a cove. Its vertices blend sand into grass, with reusable tree geometry merged by material. The water shader evaluates the same profile around nearby islands for shallow water and foam. Warm lighting and shadow maps give the previews depth; no authored island content is loaded until a visit.
+
+`src/game/ocean.ts` controls preview shape, scenery spacing, camera scale, address lookup, arrivals, and compass geometry. `showScenery` thins empty previews without changing permanent site IDs or hiding actual destinations. `OCEAN_HALF_HEIGHT` controls framing; `previewHeight` controls shoreline shape. Ocean water colors live in the ocean renderer's fragment shader and are separate from the editor water shader. A procedural boat follows the ocean camera target with independent bobbing.
+
+Search resolves lightweight placed-island metadata. Compass projects the target into screen space and intersects its direction with an inset viewport rectangle; the UI pulses there while the island is offscreen. Jump uses a nearby water offset in the same region. Fresh arrivals use that same offset around a random valid placed island, while same-session returns preserve the camera. Neither search nor scenery generation changes a saved address.
+
 ## The big picture
 
 The island is a real 3D scene viewed through an orthographic camera. Its depth comes from geometry and lighting, even though the presentation feels like an illustrated map. Trees, houses, flags, and the ground are meshes. The buttons, forms, and note-reading panels are ordinary browser interface elements layered above the canvas.

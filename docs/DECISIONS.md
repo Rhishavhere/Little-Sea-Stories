@@ -57,10 +57,18 @@ This log distinguishes user direction from unapproved proposals. It summarizes t
 | Players cannot choose or claim geographic locations | Latest explicit user direction | Create separately; backend assigns addresses randomly under geography rules |
 | Empty ocean islands are procedural, noninteractive scenery | Latest explicit user direction | No blank editor, claim prompt, or fake identity when clicked |
 | Real visitable islands expose title/author on hover and enter actual saved view | Latest explicit user direction | Touch equivalent and subtle discovery cue still to design; access rules remain enforced |
-| Random arrival may be in dense or sparse regions | Latest explicit user direction | Beta active footprint/weighting to tune; density does not guarantee real content |
+| Random arrival may be in dense or sparse regions | Superseded by latest user direction | Fresh entries now arrive near an actual placed/published island to ensure immediate content |
 | Assign permanent address at first publication | Implementation recommendation | Allocation collisions retry atomically; exact Done/Publish distinction still open |
 | Nearby automatic addresses for created islands during local testing | Explicit user direction, implemented | Place in local sea snapshots a draft locally; no accounts or public upload, stable site on later updates |
 | Local ocean, read-only visits, multiple resumable drafts | Authorized implementation milestone, completed | Existing models retained; three sample stories labeled; old save migrated without deleting it |
 | Use Git branches, commits, and pushes as required | Explicit user authorization | Feature branch feature/local-ocean-loop created by user because sandbox cannot write Git metadata |
+
+## Ocean polish after screenshot review
+
+- User requested calmer, closer framing with roughly two or three islands on screen at maximum scenery density, more organic shapes, and no left story list. Implemented with sparse scenery rendering, heightfield previews, shadows, and shoreline shading; permanent slot IDs and real placements remain intact. Actual content is not hidden to enforce a strict count.
+- A simple decorative rowboat at screen center represents the player. No manually controlled sailing was added.
+- Search by island address or ID offers Use compass and Jump to neighborhood. Compass leaves the camera in place and shows a gentle edge pulse toward an offscreen target; jumping arrives near the highlighted island, which must still be selected to enter. Local milestone also accepts site IDs and shared island links.
+- Every normal fresh entry starts near a randomly selected placed island, avoiding the previous one if possible. Returning from visits restores the camera; direct island/editor routes are honored. Until the backend exists, candidates are explicitly labeled samples and locally placed snapshots.
+- The user explicitly requested inspecting their screenshot folder for this change. This permits reading that supplied image, without changing their ownership of visual review or authorizing agent-generated screenshots.
 
 Update this log when the user chooses an option; update the context and relevant design document at the same time.

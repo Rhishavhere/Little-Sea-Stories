@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, BookOpen, Compass, Flag, Leaf, MapPin, Plus, Sailboat, Waves, X, ZoomIn, ZoomOut } from 'lucide-react';
+import { ArrowRight, ArrowUp, BookOpen, Compass, Copy, Leaf, MapPin, Plus, Search, Shuffle, Waves, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { OceanWorld } from '../../game/OceanWorld';
-import { addressFor, FAR_SHORE, HOME, regionAt, regionName, siteFromId, type OceanDestination, type OceanView } from '../../game/ocean';
+import { addressFor, chooseArrival, findDestination, neighborhoodArrival, regionAt, regionName, siteFromId, type OceanDestination, type OceanView, type SeaGuide } from '../../game/ocean';
 import type { IslandEntry } from '../../services/localRepository';
 import './ocean.css';
 
 interface Props {
   entries: IslandEntry[];
   initialView: OceanView;
+  initialDestinationId: string | null;
+  onDestination: (id: string | null) => void;
   onView: (view: OceanView) => void;
   onCreate: () => void;
   onVisit: (id: string) => void;
@@ -17,11 +19,16 @@ interface Props {
   clearMessage: () => void;
 }
 
-export default function Ocean({entries,initialView,onView,onCreate,onVisit,onEdit,creating,message,clearMessage}: Props){
+export default function Ocean({entries,initialView,initialDestinationId,onDestination,onView,onCreate,onVisit,onEdit,creating,message,clearMessage}: Props){
   const host=useRef<HTMLDivElement>(null),world=useRef<OceanWorld|null>(null);
-  const callbacks=useRef({onView,onVisit});callbacks.current={onView,onVisit};
+  const callbacks=useRef({onView,onVisit,onDestination});callbacks.current={onView,onVisit,onDestination};
   const [ready,setReady]=useState(false),[error,setError]=useState(''),[library,setLibrary]=useState(false);
   const [view,setView]=useState(initialView),[density,setDensity]=useState(.5);
+  const [searchOpen,setSearchOpen]=useState(false),[query,setQuery]=useState(''),[searched,setSearched]=useState(false);
+  const [result,setResult]=useState<OceanDestination|null>(null);
+  const [targetId,setTargetId]=useState<string|null>(initialDestinationId);
+  const [guide,setGuide]=useState<SeaGuide|null>(null),[copied,setCopied]=useState('');
+  const searchInput=useRef<HTMLInputElement>(null);
   const [hover,setHover]=useState<{destination:OceanDestination;left:number;top:number;touch?:boolean}|null>(null);
   const lastUi=useRef(0);
   const summaries=useMemo<OceanDestination[]>(()=>entries.flatMap(entry=>entry.siteId&&entry.publishedName?[{id:entry.id,siteId:entry.siteId,name:entry.publishedName,author:entry.publishedAuthor||entry.author,kind:entry.kind}]:[]),[entries]);
@@ -30,56 +37,66 @@ export default function Ocean({entries,initialView,onView,onCreate,onVisit,onEdi
     if(!host.current)return;
     try{
       const instance=new OceanWorld(host.current,initialSummaries.current,initialCamera.current,{
-        hover:setHover,visit:id=>callbacks.current.onVisit(id),ready:()=>setReady(true),error:setError,
+        hover:setHover,visit:id=>callbacks.current.onVisit(id),ready:()=>setReady(true),error:setError,guide:setGuide,
         view:(next,_region,nextDensity)=>{callbacks.current.onView(next);if(performance.now()-lastUi.current>150){lastUi.current=performance.now();setView(next);setDensity(nextDensity);}},
-      });world.current=instance;return()=>{instance.dispose();world.current=null;};
+      });world.current=instance;instance.setDestination(initialDestinationId);return()=>{instance.dispose();world.current=null;};
     }catch(error){setError(error instanceof Error?error.message:'The sea could not be drawn in this browser.');}
   },[]);
   useEffect(()=>world.current?.setDestinations(summaries),[summaries]);
+  useEffect(()=>world.current?.setDestination(targetId),[targetId,summaries]);
   useEffect(()=>{if(!library)return;const close=(e:KeyboardEvent)=>{if(e.key==='Escape')setLibrary(false);};window.addEventListener('keydown',close);return()=>window.removeEventListener('keydown',close);},[library]);
   const mine=entries.filter(entry=>entry.kind==='local');
-  const nearby=[...summaries].sort((a,b)=>{
-    const first=siteFromId(a.siteId)!,second=siteFromId(b.siteId)!;
-    return Math.hypot(first.x-view.x,first.z-view.z)-Math.hypot(second.x-view.x,second.z-view.z);
-  }).slice(0,5);
+  useEffect(()=>{if(searchOpen)searchInput.current?.focus();},[searchOpen]);
+  useEffect(()=>{if(!copied)return;const timer=window.setTimeout(()=>setCopied(''),2000);return()=>window.clearTimeout(timer);},[copied]);
+  useEffect(()=>{const close=(e:KeyboardEvent)=>{if(e.key==='Escape'){setSearchOpen(false);setLibrary(false);}};window.addEventListener('keydown',close);return()=>window.removeEventListener('keydown',close);},[]);
+  const target=summaries.find(destination=>destination.id===targetId);
+  const select=(destination:OceanDestination,jump:boolean)=>{
+    setTargetId(destination.id);callbacks.current.onDestination(destination.id);setSearchOpen(false);setHover(null);
+    const site=siteFromId(destination.siteId);if(jump&&site)world.current?.arrive(neighborhoodArrival(site));
+  };
+  const clearTarget=()=>{setTargetId(null);callbacks.current.onDestination(null);};
+  const newVoyage=()=>{
+    const random=crypto.getRandomValues(new Uint32Array(1))[0]/4294967296;
+    const arrival=chooseArrival(summaries,targetId,random);if(arrival)select(arrival,true);
+  };
+  const copyAddress=async(value:string)=>{
+    try{await navigator.clipboard.writeText(value);setCopied(value);}catch{setQuery(value);setSearchOpen(true);setLibrary(false);}
+  };
   const region=regionName(regionAt(view.x,view.z));
 
   return <div className="app ocean-screen">
     <div ref={host} className="world-host ocean-host" data-testid="ocean-host"/>
     <div className="screen-grain" aria-hidden="true"/>
     <header className="topbar sea-topbar">
-      <button className="brand sea-brand" onClick={()=>world.current?.reset()} aria-label="Little Sea Stories, home waters"><span className="brand-mark"><Waves size={26}/></span><span>Little Sea Stories<span className="brand-dot">.</span></span></button>
+      <button className="brand sea-brand" onClick={newVoyage} aria-label="Little Sea Stories, new voyage"><span className="brand-mark"><Waves size={26}/></span><span>Little Sea Stories<span className="brand-dot">.</span></span></button>
       <div className="top-divider"/><div className="project-label">a little place to leave a piece of you</div>
-      <div className="top-actions"><span className="local-badge"><span/> LOCAL SEA</span><button className="sea-library-button" onClick={()=>setLibrary(v=>!v)} aria-expanded={library}><BookOpen size={16}/><span>My islands</span>{mine.length>0&&<b>{mine.length}</b>}</button><button className="primary-button sea-create" onClick={onCreate} disabled={creating}><Plus size={16}/>{creating?'Preparing…':'Create an island'}</button></div>
+      <div className="top-actions"><button className="sea-search-button icon-button" onClick={()=>{setSearchOpen(v=>!v);setLibrary(false);}} aria-label="Search islands" aria-expanded={searchOpen} title="Find an island by address or ID"><Search size={18}/></button><button className="sea-library-button" onClick={()=>{setLibrary(v=>!v);setSearchOpen(false);}} aria-expanded={library}><BookOpen size={16}/><span>My islands</span>{mine.length>0&&<b>{mine.length}</b>}</button><button className="primary-button sea-create" onClick={onCreate} disabled={creating}><Plus size={16}/>{creating?'Preparing…':'Create an island'}</button></div>
     </header>
 
-    <aside className="sea-intro" aria-label="Explore the sea">
-      <span className="eyebrow"><span className="status-dot"/> A SEA OF LITTLE WORLDS</span>
-      <h1>Every shore,<br/>a little story.</h1>
-      <p>Sail a little farther. Find a thought left behind. And when you’re ready, make a place of your own.</p>
-      <div className="sea-region"><Compass size={18}/><div><span>YOU ARE EXPLORING</span><strong>{region}</strong></div></div>
-      <div className="sea-nearby-heading"><span>STORIES TO DISCOVER</span><span>{summaries.length}</span></div>
-      <div className="sea-story-list">{nearby.map(destination=><div className="sea-story-row" key={destination.id}>
-        <button className="sea-story-visit" onClick={()=>onVisit(destination.id)} aria-label={`Visit ${destination.name}`}><span className="sea-story-icon"><Flag size={16}/></span><span><strong>{destination.name}</strong><small>{destination.kind==='sample'?'Sample story':`by ${destination.author}`}</small></span><ArrowRight size={14}/></button>
-        <button className="sea-locate" onClick={()=>{const site=siteFromId(destination.siteId);if(site)world.current?.goTo(site.x,site.z);}} aria-label={`Locate ${destination.name}`} title="Find on the sea"><MapPin size={13}/></button>
-      </div>)}</div>
-      <div className="sea-key"><Flag size={13}/><span>Flags mark islands you can visit.<br/>Other shores are quiet scenery.</span></div>
-      <div className="sea-sample-note"><Leaf size={13}/><p>A local playtest, with three sample stories.<br/>Your creations stay on this device.</p></div>
-    </aside>
+    <div className="sea-location-caption"><span className="eyebrow">{density<.3?'THE QUIETER WATERS':'A LITTLE SEA, FULL OF STORIES'}</span><p>{region}</p></div>
+    <nav className="camera-controls sea-camera-controls" aria-label="Sea camera controls"><button className="icon-button" onClick={()=>world.current?.zoomBy(1.2)} aria-label="Zoom in"><ZoomIn size={19}/></button><button className="icon-button" onClick={()=>world.current?.zoomBy(1/1.2)} aria-label="Zoom out"><ZoomOut size={19}/></button><div/><button className="icon-button" onClick={newVoyage} aria-label="Find another story" title="Begin near another story"><Shuffle size={18}/></button></nav>
 
-    <div className="sea-location-caption"><span className="eyebrow">{density>.6?'A CLUSTER OF POSSIBILITIES':density<.3?'THE QUIETER WATERS':'FOLLOW YOUR CURIOSITY'}</span><p>{region}</p></div>
-    <nav className="camera-controls sea-camera-controls" aria-label="Sea camera controls"><button className="icon-button" onClick={()=>world.current?.zoomBy(1.2)} aria-label="Zoom in"><ZoomIn size={19}/></button><button className="icon-button" onClick={()=>world.current?.zoomBy(1/1.2)} aria-label="Zoom out"><ZoomOut size={19}/></button><div/><button className="icon-button" onClick={()=>world.current?.reset()} aria-label="Return to home waters"><Compass size={19}/></button></nav>
+    {searchOpen&&<section className="sea-search-panel" role="dialog" aria-label="Find an island"><div className="search-heading"><div><span className="eyebrow">SOMEWHERE IN THIS SEA</span><h2>Find a little world.</h2></div><button className="icon-button" onClick={()=>setSearchOpen(false)} aria-label="Close search"><X size={17}/></button></div><form onSubmit={e=>{e.preventDefault();setResult(findDestination(summaries,query));setSearched(true);}}><label htmlFor="island-search">Island address or ID</label><div className="search-field"><Search size={16}/><input id="island-search" ref={searchInput} value={query} onChange={e=>{setQuery(e.target.value);setSearched(false);setResult(null);}} placeholder="Paste an address or island ID" maxLength={300} autoComplete="off"/><button type="submit" aria-label="Find island"><ArrowRight size={17}/></button></div></form>
+      {result?<div className="search-result"><span className="eyebrow">{result.kind==='sample'?'SAMPLE STORY':'FOUND IN YOUR LOCAL SEA'}</span><h3>{result.name}</h3><p>by {result.author}</p><small>{addressFor(result.siteId)}</small><div className="search-actions"><button onClick={()=>select(result,false)}><Compass size={17}/><span>Use compass<small>Find your own way</small></span></button><button onClick={()=>select(result,true)}><MapPin size={17}/><span>Jump to neighborhood<small>Arrive in nearby waters</small></span></button></div></div>:searched?<p className="search-empty" role="status">No placed island matches that address in this local sea. Check the ID or copy an address from My islands.</p>:<p className="search-help">Follow a compass, or travel to its neighborhood. You still choose when to enter the island.<br/><span>Try a sample ID: <button onClick={()=>{setQuery('sample-lantern');setResult(findDestination(summaries,'sample-lantern'));setSearched(true);}}>sample-lantern</button></span></p>}
+    </section>}
 
-    <div className="sea-voyage"><span className="voyage-icon"><Sailboat size={20}/></span><div><span>WHERE WILL THE TIDE TAKE YOU?</span><strong>{Math.abs(view.x-HOME.x)<160&&Math.abs(view.z-HOME.z)<150?'Another neighborhood is waiting.':'There is a story beyond the familiar.'}</strong></div><button onClick={()=>world.current?.goTo(FAR_SHORE.x,FAR_SHORE.z)} aria-label="Explore the next neighborhood">Explore farther <ArrowRight size={15}/></button></div>
+    {target&&guide&&!guide.onScreen&&<div className="sea-edge-compass" role="status" aria-label={`Compass toward ${target.name}`} style={{left:guide.x,top:guide.y}}><span className="compass-pulse"/><ArrowUp size={18} style={{transform:`rotate(${guide.angle}deg)`}}/></div>}
+    {target&&<div className="sea-destination-pill"><Compass size={15}/><span>{guide?.onScreen?'A story nearby':'Following'} <strong>{target.name}</strong></span><button className="icon-button" onClick={clearTarget} aria-label="Clear destination"><X size={13}/></button></div>}
 
-    <footer className="bottom-bar sea-bottom"><div className="control-hint"><span>Drag to explore</span><span>Scroll or pinch to zoom</span></div><span className="sea-coordinates"><MapPin size={12}/>{Math.round(view.x)}, {Math.round(view.z)}<span> · </span>On this device</span></footer>
+    <footer className="bottom-bar sea-bottom"><div className="control-hint"><span>Drag to drift</span><span>Scroll or pinch to look closer</span></div><span className="sea-coordinates"><MapPin size={12}/>{Math.round(view.x)}, {Math.round(view.z)}<span> · </span>Local sea</span></footer>
 
     {hover&&<div className={`sea-hover-card ${hover.touch?'touch-card':''}`} role={hover.touch?'dialog':'tooltip'} aria-label="Island information" style={{left:Math.max(12,Math.min(hover.left+17,window.innerWidth-255)),top:Math.max(90,Math.min(hover.top-75,window.innerHeight-170))}}>
       <span className="eyebrow">{hover.destination.kind==='sample'?'SAMPLE STORY':'A LOCAL ISLAND'}</span><h2>{hover.destination.name}</h2><p>by {hover.destination.author}</p><small>{addressFor(hover.destination.siteId)}</small>{hover.touch?<button onClick={()=>onVisit(hover.destination.id)}>Visit this island <ArrowRight size={14}/></button>:<span className="hover-hint">Click this island to visit <ArrowRight size={12}/></span>}
     </div>}
 
     {library&&<aside className="sea-library" aria-label="My islands"><div className="library-heading"><div><span className="eyebrow">LITTLE PLACES, KEPT HERE</span><h2>My islands</h2></div><button className="icon-button" onClick={()=>setLibrary(false)} aria-label="Close my islands"><X size={18}/></button></div><p className="library-copy">Keep building at your own pace. Drafts and local sea copies are saved separately.</p>
-      {mine.length===0?<div className="library-empty"><Waves size={30}/><p>Your first shore is waiting.</p><button className="secondary-button" onClick={onCreate}>Start an island <Plus size={14}/></button></div>:<div className="library-entries">{mine.map(entry=><article key={entry.id}><span className="eyebrow">{entry.siteId?'IN YOUR LOCAL SEA':entry.started?'A WORK IN PROGRESS':'A BLANK BEGINNING'}</span><h3>{entry.name}</h3><p>{entry.siteId?addressFor(entry.siteId):'No address yet. Just room to create.'}</p><div><button onClick={()=>onEdit(entry.id)} aria-label={`Continue building ${entry.name}`}><PencilIcon/>Continue building</button>{entry.siteId&&<button onClick={()=>onVisit(entry.id)} aria-label={`Visit my island ${entry.name}`}><EyeIcon/>Visit</button>}</div></article>)}</div>}
+      {mine.length===0?<div className="library-empty"><Waves size={30}/><p>Your first shore is waiting.</p><button className="secondary-button" onClick={onCreate}>Start an island <Plus size={14}/></button></div>:<div className="library-entries">{mine.map(entry=><article key={entry.id}>
+        <span className="eyebrow">{entry.siteId?'IN YOUR LOCAL SEA':entry.started?'A WORK IN PROGRESS':'A BLANK BEGINNING'}</span>
+        <h3>{entry.name}</h3><p>{entry.siteId?addressFor(entry.siteId):'No address yet. Just room to create.'}</p>
+        <div><button onClick={()=>onEdit(entry.id)} aria-label={`Continue building ${entry.name}`}><PencilIcon/>Continue building</button>
+          {entry.siteId&&<><button onClick={()=>onVisit(entry.id)} aria-label={`Visit my island ${entry.name}`}><EyeIcon/>Visit</button><button onClick={()=>void copyAddress(addressFor(entry.siteId!))} aria-label={`Copy address for ${entry.name}`}><Copy size={12}/>{copied===addressFor(entry.siteId)?'Copied':'Address'}</button></>}
+        </div>{entry.siteId&&<small className="library-id">ID: {entry.id}</small>}
+      </article>)}</div>}
       <p className="notice">Local playtest only. Placing an island here does not publish it online or create an account. Export backups from the island settings.</p>
     </aside>}
     {!ready&&!error&&<div className="loading"><Waves size={25}/><span>A little sea is waking up…</span></div>}
