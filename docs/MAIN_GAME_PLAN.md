@@ -54,7 +54,7 @@ Region APIs return a bounded set of eligible published summaries and a summary r
 
 Friend links identify the stable island and region. Navigation arrives in the region and guides a local voyage to the destination. The direct island ID is the canonical identity; region/name changes need redirects or an enduring alias. Owner-private data must never leak through marker summaries, previews, or social metadata.
 
-Ocean control recommendation for beta: drag/pan the chart, choose a destination, and let a small boat make a short local approach, with sparse crossings available for deliberate exploration. Exact manual boat controls and crossing durations still need a focused interaction test; topology and address semantics do not depend on choosing them now.
+Latest accepted ocean controls replace the earlier chart-pan recommendation: hold WASD/arrows or hold a direction on screen (including touch) to sail, with the camera following the boat. The small static hull faces travel direction; soft water ripples/trail provide motion cues. Local automatic detours around island bounding boxes prevent land crossings. Quick taps still visit islands and pinch/wheel zoom remains. Search offers compass guidance or neighborhood jumps. Tune speed/spacing using OCEAN_TUNING.md; longer crossing durations still need user feel testing.
 
 ## Code boundaries
 

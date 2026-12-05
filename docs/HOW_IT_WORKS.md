@@ -10,6 +10,8 @@ The discovery ocean uses `src/game/OceanWorld.ts`, separate from the detailed is
 
 Search resolves lightweight placed-island metadata. Compass projects the target into screen space and intersects its direction with an inset viewport rectangle; the UI pulses there while the island is offscreen. Jump uses a nearby water offset in the same region. Fresh arrivals use that same offset around a random valid placed island, while same-session returns preserve the camera. Neither search nor scenery generation changes a saved address.
 
+Ocean navigation now uses a functional smaller boat: continuous WASD/arrows or hold-to-steer input moves its world position at a frame-independent speed. The camera follows that position. Ocean drag/pan and boat bobbing are removed; the hull only turns toward actual movement. Cached dry-terrain bounding boxes are expanded for the hull, and a local visibility graph routes the boat around their corners. Swept segment tests keep each movement step out of land. The shader draws a soft ripple/trail beneath the hull. See [Ocean tuning](OCEAN_TUNING.md) for safe spacing/speed/size settings and the distinction between scenery presentation and permanent geography. Camera pan/orbit descriptions below refer to the island view, whose controls are unchanged.
+
 ## The big picture
 
 The island is a real 3D scene viewed through an orthographic camera. Its depth comes from geometry and lighting, even though the presentation feels like an illustrated map. Trees, houses, flags, and the ground are meshes. The buttons, forms, and note-reading panels are ordinary browser interface elements layered above the canvas.

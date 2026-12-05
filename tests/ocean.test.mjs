@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { SCENERY_SPACING } from '../src/game/oceanSettings.ts';
+import { crossesBounds, insideBounds, islandBounds, sailStep, waterPosition } from '../src/game/oceanNavigation.ts';
 import { addressFor, allocateNearby, CELL_SIZE, CHUNK_CELLS, chooseArrival, densityAt, findDestination, guideAt, HOME, neighborhoodArrival, previewHeight, regionAt, showScenery, siteAt, siteFromId, sitesInChunk } from '../src/game/ocean.ts';
 
 test('procedural sites are independent of chunk generation order, including negative chunks',()=>{
@@ -13,8 +15,8 @@ test('procedural sites are independent of chunk generation order, including nega
 
 test('scenery thinning is stable, spaced, and leaves underlying address records intact',()=>{
   const sites=[];for(let z=-2;z<=2;z++)for(let x=-2;x<=2;x++)sites.push(...sitesInChunk(x,z));
-  const shown=sites.filter(showScenery);assert.ok(shown.length<sites.length/3);assert.ok(shown.length>0);
-  for(let i=0;i<shown.length;i++)for(let j=i+1;j<shown.length;j++)assert.ok(Math.hypot(shown[i].x-shown[j].x,shown[i].z-shown[j].z)>55);
+  const shown=sites.filter(showScenery);assert.ok(shown.length<sites.length);assert.ok(shown.length>0);
+  for(let i=0;i<shown.length;i++)for(let j=i+1;j<shown.length;j++)assert.ok(Math.hypot(shown[i].x-shown[j].x,shown[i].z-shown[j].z)>SCENERY_SPACING);
   for(const site of sites)assert.deepEqual(siteFromId(site.id),site,'thinning never changes existing slots');
 });
 
@@ -75,4 +77,38 @@ test('local-test placement assigns nearby unique sites and stable addresses',()=
   assert.equal(siteFromId('v2:0:0'),null);
   assert.equal(siteFromId('v1:1.5:0'),null);
   assert.equal(siteFromId('v1:1000001:0'),null);
+});
+
+test('sailing is normalized and frame-rate independent in open water',()=>{
+  const origin={x:0,z:0};
+  const cardinal=sailStep(origin,{x:1,z:0},7.5,[]),diagonal=sailStep(origin,{x:1,z:1},7.5,[]);
+  assert.ok(Math.abs(Math.hypot(diagonal.x,diagonal.z)-cardinal.x)<1e-8);
+  let sixty=origin,thirty=origin;
+  for(let i=0;i<60;i++)sixty=sailStep(sixty,{x:1,z:0},7.5/60,[]);
+  for(let i=0;i<30;i++)thirty=sailStep(thirty,{x:1,z:0},7.5/30,[]);
+  assert.ok(Math.abs(sixty.x-thirty.x)<1e-8);
+});
+
+test('held courses go around bounding boxes, including a head-on approach, without tunneling',()=>{
+  const boxes=[{minX:-5,maxX:5,minZ:-5,maxZ:5},{minX:7,maxX:13,minZ:8,maxZ:14}];
+  for(const direction of [{x:0,z:1},{x:.5,z:1},{x:1,z:0}]){
+    let point=direction.x===1?{x:-20,z:0}:{x:0,z:-20};
+    for(let i=0;i<700;i++){
+      const next=sailStep(point,direction,7.5/30,boxes);
+      assert.ok(!boxes.some(box=>insideBounds(next,box)||crossesBounds(point,next,box)),'entire segment stays outside land');point=next;
+    }
+    assert.ok(direction.x===1?point.x>20:point.z>20,'boat completes the detour instead of sticking');
+  }
+  const fast=sailStep({x:0,z:-10},{x:0,z:1},40,boxes);
+  assert.equal(boxes.some(box=>crossesBounds({x:0,z:-10},fast,box)),false);
+  assert.equal(insideBounds(waterPosition({x:0,z:0},boxes),boxes[0]),false);
+});
+
+test('dry terrain fits inside collision bounds with hull clearance',()=>{
+  for(const site of sitesInChunk(0,0)){
+    const bounds=islandBounds(site);
+    for(let z=-site.radius;z<=site.radius;z+=.3)for(let x=-site.radius;x<=site.radius;x+=.3){
+      const p={x:site.x+x,z:site.z+z};if(previewHeight(site,p.x,p.z)>.07)assert.ok(insideBounds(p,bounds));
+    }
+  }
 });

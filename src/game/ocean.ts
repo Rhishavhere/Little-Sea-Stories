@@ -1,3 +1,5 @@
+import { SCENERY_SPACING } from './oceanSettings.ts';
+
 export const WORLD_VERSION = 1;
 export const WORLD_SEED = 0x5ea2026;
 export const CELL_SIZE = 30;
@@ -93,10 +95,11 @@ export function addressFor(siteId: string): string {
 /** Thin only unowned scenery, not the permanent site catalogue or existing addresses. */
 export function showScenery(site: Site): boolean {
   const priority=randomAt(site.cellX,site.cellZ,1301);
-  for(let dz=-2;dz<=2;dz++)for(let dx=-2;dx<=2;dx++){
+  const range=Math.ceil((SCENERY_SPACING+CELL_SIZE*.4)/CELL_SIZE);
+  for(let dz=-range;dz<=range;dz++)for(let dx=-range;dx<=range;dx++){
     if(dx===0&&dz===0)continue;
     const neighbor=siteAt(site.cellX+dx,site.cellZ+dz);
-    if(!neighbor||Math.hypot(neighbor.x-site.x,neighbor.z-site.z)>55)continue;
+    if(!neighbor||Math.hypot(neighbor.x-site.x,neighbor.z-site.z)>SCENERY_SPACING)continue;
     const other=randomAt(neighbor.cellX,neighbor.cellZ,1301);
     if(other<priority||(other===priority&&neighbor.id<site.id))return false;
   }

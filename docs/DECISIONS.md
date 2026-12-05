@@ -71,4 +71,13 @@ This log distinguishes user direction from unapproved proposals. It summarizes t
 - Every normal fresh entry starts near a randomly selected placed island, avoiding the previous one if possible. Returning from visits restores the camera; direct island/editor routes are honored. Until the backend exists, candidates are explicitly labeled samples and locally placed snapshots.
 - The user explicitly requested inspecting their screenshot folder for this change. This permits reading that supplied image, without changing their ownership of visual review or authorizing agent-generated screenshots.
 
+## Functional ocean boat
+
+- User explicitly replaced ocean drag/pan navigation with continuous WASD/arrow sailing and press-and-hold directional steering on both desktop and phone. Camera follows the boat; island-view camera controls remain unchanged.
+- Smaller hull turns directly toward actual movement. No boat bobbing, rolling, or paddling animation; a calm shader ripple/trail provides the water effect.
+- Island bounding boxes prevent passage through land; a local route steers around them. This is assisted obstacle avoidance, not full shoreline physics or long-distance autopilot.
+- Quick taps/clicks still visit actual islands; holds steer. Wheel/pinch zoom and compass/neighborhood search remain.
+- User found the last scenery spacing too large and requested manual tuning instructions. Safe constants now live in src/game/oceanSettings.ts; initial spacing reduced from 55 to 38 without altering permanent sites. See OCEAN_TUNING.md.
+- User reports pushing the previous work; inspected repository head is 6ba3452 ocean view.
+
 Update this log when the user chooses an option; update the context and relevant design document at the same time.

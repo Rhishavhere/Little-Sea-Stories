@@ -10,7 +10,9 @@ The feature branch is `feature/local-ocean-loop`. The host sandbox cannot write 
 
 The app opens on the ocean near a randomly chosen placed island, avoiding the previous arrival when multiple destinations exist. It contains deterministic procedural previews, two sample neighborhoods, three explicitly labeled sample stories, and any islands this browser has placed. Scenery is not clickable. Real sample/local destinations have a small flag/ring, show identity on desktop hover, and open the actual island on click. Touch uses a tap information card and Visit action. The persistent story-list sidebar has been removed. Search provides named, keyboard-accessible destination actions.
 
-The closer orthographic framing targets about two or three islands per screen in dense scenery. Deterministic minimum-spacing thinning applies only to empty scenery: it does not delete addressable sites or hide placed islands. Actual content is never concealed to enforce a strict screen count. A small procedural rowboat stays at the camera center, with gentle bobbing; it identifies the player's position but is not a sailing controller.
+The closer orthographic framing keeps the view local. Deterministic minimum-spacing thinning applies only to empty scenery: it does not delete addressable sites or hide placed islands. Actual content is never concealed to enforce a strict screen count. Spacing was reduced from 55 to 38 after user feedback that discoveries felt too far apart. See OCEAN_TUNING.md for manual controls.
+
+The smaller boat is now functional. Hold WASD/arrows or press and hold a screen direction to sail; the camera follows, replacing ocean drag/pan. Quick clicks/taps still visit islands; pinch/wheel zoom remains. The static hull turns toward actual movement without bobbing, rolling, or paddling, over a calm shader ripple/trail. Cached island dry-land bounding boxes with hull clearance prevent crossing terrain. A local visibility graph routes around their corners, and swept segment checks prevent tunneling. Search/library pause controls, and input clears on release, cancellation, blur, or hidden tabs. The island editor's pan/orbit controls are unchanged.
 
 Search accepts island IDs, site IDs, shared island links, and region addresses. Only placed local/sample metadata is searchable. Use compass selects a target without moving the camera and shows a slowly pulsing edge direction indicator while it is offscreen. Jump to neighborhood places the boat in nearby water in that region; it does not open the island automatically. A warm ring highlights the target, which persists across visits until cleared. Find another story chooses another placed destination. Normal reloads randomize arrival; direct island/editor links are honored, and returning from a visit restores the same-session ocean camera.
 
@@ -58,6 +60,8 @@ The original `ocenia.island.v1` storage key is kept for compatibility. First ini
 - `src/features/ocean/ocean.css`: ocean styling and small editor-shell adaptations.
 - `src/game/OceanWorld.ts`: Three.js ocean rendering, chunk lifecycle, procedural markers, input/picking, and camera.
 - `src/game/ocean.ts`: pure seeded geography, region/address functions, and nearby local allocation.
+- `src/game/oceanSettings.ts`: safe scenery spacing, boat speed/size, and hold sensitivity settings.
+- `src/game/oceanNavigation.ts`: pure bounding-box construction, local routing, and swept collision checks.
 - `src/services/localRepository.ts`: IndexedDB persistence and recovery/migration.
 - `tests/ocean.test.mjs`: deterministic geography, spacing, density variation, and allocation tests.
 - `scripts/check-local-game.mjs`: browser game-loop tests; `check-browser.mjs` remains the suite entry point.
@@ -72,6 +76,6 @@ No real-device frame-rate or production-load claim is made. The existing Three.j
 
 ## Still not built
 
-Supabase accounts/storage, account-at-publish handoff, globally visible islands, public guestbooks, moderation services, globally resolved regional links, online counts, payments, manually controlled sailing, server-side arrival selection, and custom asset tooling. Existing procedural models remain. Local draft/site limits are testing behavior, not paid entitlements or server authorization.
+Supabase accounts/storage, account-at-publish handoff, globally visible islands, public guestbooks, moderation services, globally resolved regional links, online counts, payments, server-side arrival selection, and custom asset tooling. Existing procedural models remain. Local draft/site limits are testing behavior, not paid entitlements or server authorization.
 
 The next review belongs to the user: sea scale, densities, marker readability, travel feel, transition pacing, and whether the create/return/visit loop feels coherent. Then connect the online repository while preserving the local-first guarantees.

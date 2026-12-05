@@ -44,6 +44,7 @@ export default function Ocean({entries,initialView,initialDestinationId,onDestin
   },[]);
   useEffect(()=>world.current?.setDestinations(summaries),[summaries]);
   useEffect(()=>world.current?.setDestination(targetId),[targetId,summaries]);
+  useEffect(()=>world.current?.setControlsEnabled(!searchOpen&&!library),[searchOpen,library]);
   useEffect(()=>{if(!library)return;const close=(e:KeyboardEvent)=>{if(e.key==='Escape')setLibrary(false);};window.addEventListener('keydown',close);return()=>window.removeEventListener('keydown',close);},[library]);
   const mine=entries.filter(entry=>entry.kind==='local');
   useEffect(()=>{if(searchOpen)searchInput.current?.focus();},[searchOpen]);
@@ -83,7 +84,7 @@ export default function Ocean({entries,initialView,initialDestinationId,onDestin
     {target&&guide&&!guide.onScreen&&<div className="sea-edge-compass" role="status" aria-label={`Compass toward ${target.name}`} style={{left:guide.x,top:guide.y}}><span className="compass-pulse"/><ArrowUp size={18} style={{transform:`rotate(${guide.angle}deg)`}}/></div>}
     {target&&<div className="sea-destination-pill"><Compass size={15}/><span>{guide?.onScreen?'A story nearby':'Following'} <strong>{target.name}</strong></span><button className="icon-button" onClick={clearTarget} aria-label="Clear destination"><X size={13}/></button></div>}
 
-    <footer className="bottom-bar sea-bottom"><div className="control-hint"><span>Drag to drift</span><span>Scroll or pinch to look closer</span></div><span className="sea-coordinates"><MapPin size={12}/>{Math.round(view.x)}, {Math.round(view.z)}<span> · </span>Local sea</span></footer>
+    <footer className="bottom-bar sea-bottom"><div className="control-hint"><span>WASD / arrows to sail</span><span>Or hold toward a direction</span></div><span className="sea-coordinates"><MapPin size={12}/>{Math.round(view.x)}, {Math.round(view.z)}<span> · </span>Local sea</span></footer>
 
     {hover&&<div className={`sea-hover-card ${hover.touch?'touch-card':''}`} role={hover.touch?'dialog':'tooltip'} aria-label="Island information" style={{left:Math.max(12,Math.min(hover.left+17,window.innerWidth-255)),top:Math.max(90,Math.min(hover.top-75,window.innerHeight-170))}}>
       <span className="eyebrow">{hover.destination.kind==='sample'?'SAMPLE STORY':'A LOCAL ISLAND'}</span><h2>{hover.destination.name}</h2><p>by {hover.destination.author}</p><small>{addressFor(hover.destination.siteId)}</small>{hover.touch?<button onClick={()=>onVisit(hover.destination.id)}>Visit this island <ArrowRight size={14}/></button>:<span className="hover-hint">Click this island to visit <ArrowRight size={12}/></span>}

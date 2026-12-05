@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { islandBounds, sailStep, waterPosition, type SeaBounds } from './oceanNavigation';
+import { BOAT_SCALE, BOAT_SPEED, HOLD_TO_SAIL_MS, STEER_DEAD_ZONE } from './oceanSettings';
 import { CHUNK_SIZE, densityAt, guideAt, HOME, OCEAN_HALF_HEIGHT, OCEAN_MAX_ZOOM, OCEAN_MIN_ZOOM, previewHeight, randomAt, regionAt, showScenery, sitesInChunk, siteFromId, type OceanDestination, type OceanView, type SeaGuide, type Site } from './ocean';
 
 interface HoverInfo { destination: OceanDestination; left: number; top: number; touch?: boolean }
@@ -12,7 +14,7 @@ interface Callbacks {
   guide: (guide: SeaGuide | null) => void;
 }
 
-interface Chunk { group: THREE.Group; sites: Site[] }
+interface Chunk { group: THREE.Group; sites: Site[]; bounds: SeaBounds[] }
 const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
 
 export class OceanWorld {
@@ -52,9 +54,13 @@ export class OceanWorld {
   private lastView = '';
   private lastChunkBounds = '';
   private pointers = new Map<number,{x:number;y:number}>();
-  private gesture: 'none'|'pan'|'pinch' = 'none';
+  private gesture: 'none'|'steer'|'pinch' = 'none';
   private down = {x:0,y:0};
-  private last = {x:0,y:0};
+  private heldSince = 0;
+  private keys = new Set<string>();
+  private controlsEnabled = true;
+  private obstacles: SeaBounds[] = [];
+  private sailing = false;
   private pinchDistance = 0;
   private moved = false;
   private reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -68,14 +74,14 @@ export class OceanWorld {
     this.renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));this.renderer.setClearColor('#80bdbd');
     this.renderer.outputColorSpace=THREE.SRGBColorSpace;this.renderer.toneMapping=THREE.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.18;
     this.renderer.shadowMap.enabled=true;this.renderer.shadowMap.type=THREE.PCFSoftShadowMap;
-    const canvas=this.renderer.domElement;canvas.dataset.testid='ocean-canvas';canvas.setAttribute('aria-label','The sea. Drag to explore, scroll or pinch to zoom. Only islands with stories can be visited.');canvas.tabIndex=0;canvas.style.cursor='grab';host.appendChild(canvas);
+    const canvas=this.renderer.domElement;canvas.dataset.testid='ocean-canvas';canvas.setAttribute('aria-label','Sail with WASD or arrow keys, or hold toward a direction. Scroll or pinch to zoom. Tap a story island to visit.');canvas.tabIndex=0;canvas.style.cursor='crosshair';host.appendChild(canvas);
     this.scene.add(new THREE.HemisphereLight('#fff5df','#6e9a8a',2.4));
     this.sun.castShadow=true;this.sun.shadow.mapSize.set(1536,1536);this.sun.shadow.camera.left=-65;this.sun.shadow.camera.right=65;this.sun.shadow.camera.top=65;this.sun.shadow.camera.bottom=-65;this.sun.shadow.normalBias=.035;this.sun.shadow.bias=-.0001;this.sun.shadow.radius=4;
     this.scene.add(this.sun,this.sun.target);
     this.water=new THREE.Mesh(new THREE.PlaneGeometry(1800,1800),new THREE.ShaderMaterial({
-      uniforms:{uTime:{value:0},uSites:{value:Array.from({length:12},()=>new THREE.Vector4())},uSiteCount:{value:0}},
+      uniforms:{uTime:{value:0},uSites:{value:Array.from({length:12},()=>new THREE.Vector4())},uSiteCount:{value:0},uBoat:{value:new THREE.Vector3()},uMoving:{value:0}},
       vertexShader:'varying vec2 p;void main(){vec4 w=modelMatrix*vec4(position,1.);p=w.xz;gl_Position=projectionMatrix*viewMatrix*w;}',
-      fragmentShader:`varying vec2 p;uniform float uTime;uniform vec4 uSites[12];uniform int uSiteCount;
+      fragmentShader:`varying vec2 p;uniform float uTime;uniform vec4 uSites[12];uniform int uSiteCount;uniform vec3 uBoat;uniform float uMoving;
         float hash(vec2 v){return fract(sin(dot(v,vec2(127.1,311.7)))*43758.5453);}
         float n(vec2 v){vec2 i=floor(v),f=fract(v);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
         float terrain(vec4 s){vec2 d=p-s.xy;float r=s.w*6.2831853;vec2 q=vec2(d.x*cos(r)+d.y*sin(r),-d.x*sin(r)+d.y*cos(r))/vec2(1.02+s.w*.1,.72+s.w*.13);
@@ -90,12 +96,18 @@ export class OceanWorld {
           float shallows=smoothstep(-.45,.08,h);col=mix(col,vec3(.49,.73,.69),shallows*.65);
           float foam=smoothstep(-.03,.055,h)*(1.-smoothstep(.055,.16,h));
           col=mix(col,vec3(.84,.88,.75),foam*(.38+.1*sin(uTime*.6+p.x*1.4+p.y)));
+          vec2 boatDelta=p-uBoat.xy;float heading=uBoat.z;
+          vec2 wake=vec2(boatDelta.x*cos(heading)-boatDelta.y*sin(heading),boatDelta.x*sin(heading)+boatDelta.y*cos(heading));
+          float oval=length(wake/vec2(1.,1.45));
+          float ripple=pow(.5+.5*sin(oval*9.-uTime*1.2),8.)*exp(-oval*1.35)*smoothstep(.5,1.,oval);
+          float trail=exp(-pow(wake.x/(.3+max(0.,-wake.y)*.28),2.)*2.)*smoothstep(.2,1.,-wake.y)*exp(-abs(wake.y)*.7)*uMoving;
+          col=mix(col,vec3(.74,.84,.76),ripple*.16+trail*.14);
           gl_FragColor=vec4(col,1.);#include <colorspace_fragment>
         }`.replace(';#include',';\n#include'),
     }));
     this.water.rotation.x=-Math.PI/2;this.water.position.y=.07;this.scene.add(this.water,this.markers,this.birdLife,this.boat);
     this.makeBoat();this.makeBirds();this.observers=new ResizeObserver(this.resize);this.observers.observe(host);this.resize();this.updateCamera();this.stream();this.rebuildMarkers();
-    canvas.addEventListener('pointerdown',this.onDown);canvas.addEventListener('pointermove',this.onMove);canvas.addEventListener('pointerup',this.onUp);canvas.addEventListener('pointercancel',this.onCancel);canvas.addEventListener('lostpointercapture',this.onCancel);canvas.addEventListener('pointerleave',this.onLeave);canvas.addEventListener('wheel',this.onWheel,{passive:false});canvas.addEventListener('contextmenu',this.onContext);canvas.addEventListener('keydown',this.onKey);canvas.addEventListener('webglcontextlost',this.onContextLost);window.addEventListener('blur',this.onBlur);
+    canvas.addEventListener('pointerdown',this.onDown);canvas.addEventListener('pointermove',this.onMove);canvas.addEventListener('pointerup',this.onUp);canvas.addEventListener('pointercancel',this.onCancel);canvas.addEventListener('lostpointercapture',this.onCancel);canvas.addEventListener('pointerleave',this.onLeave);canvas.addEventListener('wheel',this.onWheel,{passive:false});canvas.addEventListener('contextmenu',this.onContext);canvas.addEventListener('webglcontextlost',this.onContextLost);canvas.addEventListener('blur',this.onBlur);window.addEventListener('keydown',this.onKey);window.addEventListener('keyup',this.onKeyUp);window.addEventListener('blur',this.onBlur);document.addEventListener('visibilitychange',this.onVisibility);
     this.frame=requestAnimationFrame(this.animate);
   }
 
@@ -104,8 +116,9 @@ export class OceanWorld {
     for(const chunk of this.chunks.values()){this.scene.remove(chunk.group);this.disposeGeometries(chunk.group);}this.chunks.clear();this.lastChunkBounds='';this.stream();
   }
   setDestination(id: string | null){this.selectedId=id;this.host.dataset.destinationId=id??'';this.guideKey='';this.rebuildMarkers();this.emitGuide();}
+  setControlsEnabled(enabled: boolean){this.controlsEnabled=enabled;if(!enabled)this.onBlur();}
   zoomBy(amount: number){this.desiredZoom=clamp(this.desiredZoom*amount,OCEAN_MIN_ZOOM,OCEAN_MAX_ZOOM);}
-  goTo(x: number,z: number){this.target.set(clamp(x,-50000,50000),0,clamp(z,-50000,50000));this.callbacks.hover(null);this.updateCamera();this.stream();this.emitView();}
+  goTo(x: number,z: number){this.onBlur();this.target.set(clamp(x,-50000,50000),0,clamp(z,-50000,50000));this.callbacks.hover(null);this.updateCamera();this.stream();this.ensureWater();this.updateCamera();this.emitView();}
   arrive(view: OceanView){this.desiredZoom=clamp(view.zoom,OCEAN_MIN_ZOOM,OCEAN_MAX_ZOOM);this.goTo(view.x,view.z);}
   reset(){this.desiredZoom=1;this.goTo(HOME.x,HOME.z);}
   getView(): OceanView{return {x:this.target.x,z:this.target.z,zoom:this.desiredZoom};}
@@ -123,10 +136,11 @@ export class OceanWorld {
     const wanted=new Set<string>();
     for(let z=z0;z<=z1;z++)for(let x=x0;x<=x1;x++){
       const key=`${x}:${z}`;wanted.add(key);
-      if(!this.chunks.has(key)){const occupied=new Set(this.summaries.map(destination=>destination.siteId));const sites=sitesInChunk(x,z).filter(site=>occupied.has(site.id)||showScenery(site));const group=this.createChunk(sites,x*CHUNK_SIZE,z*CHUNK_SIZE);this.chunks.set(key,{group,sites});this.scene.add(group);}
+      if(!this.chunks.has(key)){const occupied=new Set(this.summaries.map(destination=>destination.siteId));const sites=sitesInChunk(x,z).filter(site=>occupied.has(site.id)||showScenery(site));const group=this.createChunk(sites,x*CHUNK_SIZE,z*CHUNK_SIZE);this.chunks.set(key,{group,sites,bounds:sites.map(islandBounds)});this.scene.add(group);}
     }
     for(const [key,chunk]of this.chunks)if(!wanted.has(key)){this.scene.remove(chunk.group);this.disposeGeometries(chunk.group);this.chunks.delete(key);}
     this.visibleSites=[...this.chunks.values()].flatMap(chunk=>chunk.sites);
+    this.obstacles=[...this.chunks.values()].flatMap(chunk=>chunk.bounds);
     this.host.dataset.loadedChunks=String(this.chunks.size);this.host.dataset.sceneryCount=String(this.visibleSites.length);this.rebuildMarkers();
   }
   private createChunk(sites: Site[],originX: number,originZ: number): THREE.Group{
@@ -182,48 +196,62 @@ export class OceanWorld {
     return null;
   }
   private hover(e: PointerEvent){
-    const destination=this.hit(e);this.renderer.domElement.style.cursor=destination?'pointer':'grab';
+    const destination=this.hit(e);this.renderer.domElement.style.cursor=destination?'pointer':'crosshair';
     const key=destination?`${destination.id}:${Math.round(e.clientX/4)}:${Math.round(e.clientY/4)}`:null;
     if(key!==this.lastHover){this.lastHover=key;this.callbacks.hover(destination?{destination,left:e.clientX,top:e.clientY}:null);}
   }
   private onDown=(e: PointerEvent)=>{
-    if(e.button!==0&&e.button!==1&&e.button!==2)return;
+    if(!this.controlsEnabled||e.button!==0)return;
     this.renderer.domElement.focus({preventScroll:true});this.renderer.domElement.setPointerCapture(e.pointerId);this.pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});this.callbacks.hover(null);
     if(this.pointers.size>1){this.gesture='pinch';this.pinchDistance=this.getPinch();this.moved=true;return;}
-    this.gesture='pan';this.down=this.last={x:e.clientX,y:e.clientY};this.moved=false;
+    this.gesture='steer';this.down={x:e.clientX,y:e.clientY};this.heldSince=performance.now();this.moved=false;
   };
   private onMove=(e: PointerEvent)=>{
     if(this.pointers.has(e.pointerId))this.pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
     if(this.gesture==='pinch'){const d=this.getPinch();if(this.pinchDistance>0&&d>0)this.zoomBy(d/this.pinchDistance);this.pinchDistance=d;return;}
-    if(this.gesture==='pan'){
-      const dx=e.clientX-this.last.x,dy=e.clientY-this.last.y,speed=(this.camera.top-this.camera.bottom)/this.host.clientHeight/this.zoom;
-      this.target.x=clamp(this.target.x-dx*speed,-50000,50000);this.target.z=clamp(this.target.z-dy*speed/.816,-50000,50000);this.last={x:e.clientX,y:e.clientY};
+    if(this.gesture==='steer'){
       if(Math.hypot(e.clientX-this.down.x,e.clientY-this.down.y)>7)this.moved=true;
-      this.renderer.domElement.style.cursor='grabbing';this.callbacks.hover(null);return;
+      this.callbacks.hover(null);return;
     }
     if(e.pointerType!=='touch')this.hover(e);
   };
   private onUp=(e: PointerEvent)=>{
-    if(this.gesture==='pan'&&!this.moved&&e.button===0){const destination=this.hit(e);if(destination){if(e.pointerType==='touch')this.callbacks.hover({destination,left:e.clientX,top:e.clientY,touch:true});else this.callbacks.visit(destination.id);}}
-    this.pointers.delete(e.pointerId);this.gesture=this.pointers.size?'pinch':'none';this.renderer.domElement.style.cursor='grab';this.emitView();
+    const tap=this.gesture==='steer'&&!this.moved&&performance.now()-this.heldSince<HOLD_TO_SAIL_MS;
+    this.pointers.delete(e.pointerId);this.gesture=this.pointers.size?'pinch':'none';this.renderer.domElement.style.cursor='crosshair';this.emitView();
     if(this.renderer.domElement.hasPointerCapture(e.pointerId))this.renderer.domElement.releasePointerCapture(e.pointerId);
+    if(tap&&e.button===0){const destination=this.hit(e);if(destination){if(e.pointerType==='touch')this.callbacks.hover({destination,left:e.clientX,top:e.clientY,touch:true});else this.callbacks.visit(destination.id);}}
   };
   private onCancel=(e: PointerEvent)=>{this.pointers.delete(e.pointerId);if(!this.pointers.size)this.gesture='none';};
   private onLeave=(e: PointerEvent)=>{if(e.pointerType!=='touch'&&!this.pointers.size){this.callbacks.hover(null);this.lastHover=null;}};
-  private onBlur=()=>{this.pointers.clear();this.gesture='none';};
+  private onBlur=()=>{this.pointers.clear();this.keys.clear();this.gesture='none';this.sailing=false;};
+  private onVisibility=()=>{if(document.hidden)this.onBlur();};
   private onWheel=(e: WheelEvent)=>{e.preventDefault();this.zoomBy(Math.exp(-clamp(e.deltaY,-100,100)*.0015));this.callbacks.hover(null);};
   private onContext=(e: Event)=>e.preventDefault();
   private onContextLost=(e: Event)=>{e.preventDefault();cancelAnimationFrame(this.frame);this.callbacks.error('The sea renderer was interrupted. Your islands are saved locally; reload to continue.');};
   private onKey=(e: KeyboardEvent)=>{
-    const step=9/this.zoom;
-    if(e.key==='ArrowLeft')this.goTo(this.target.x-step,this.target.z);
-    else if(e.key==='ArrowRight')this.goTo(this.target.x+step,this.target.z);
-    else if(e.key==='ArrowUp')this.goTo(this.target.x,this.target.z+step);
-    else if(e.key==='ArrowDown')this.goTo(this.target.x,this.target.z-step);
+    if(!this.controlsEnabled||e.ctrlKey||e.metaKey||e.altKey||(e.target instanceof HTMLElement&&e.target.closest('input,textarea,select,[contenteditable="true"]')))return;
+    const key=e.key.toLowerCase();
+    if(['w','a','s','d','arrowleft','arrowright','arrowup','arrowdown'].includes(key)){this.keys.add(key);this.callbacks.hover(null);}
     else if(e.key==='+'||e.key==='=')this.zoomBy(1.2);
     else if(e.key==='-')this.zoomBy(1/1.2);
     else return;e.preventDefault();
   };
+  private onKeyUp=(e: KeyboardEvent)=>{this.keys.delete(e.key.toLowerCase());};
+  private ensureWater(){const point=waterPosition({x:this.target.x,z:this.target.z},this.obstacles);this.target.set(point.x,0,point.z);}
+  private moveBoat(dt: number,now: number){
+    this.sailing=false;if(!this.controlsEnabled)return;
+    let x=Number(this.keys.has('d')||this.keys.has('arrowright'))-Number(this.keys.has('a')||this.keys.has('arrowleft'));
+    let z=Number(this.keys.has('s')||this.keys.has('arrowdown'))-Number(this.keys.has('w')||this.keys.has('arrowup'));
+    if(!x&&!z&&this.gesture==='steer'&&now-this.heldSince>=HOLD_TO_SAIL_MS){
+      this.moved=true;const pointer=[...this.pointers.values()][0],rect=this.renderer.domElement.getBoundingClientRect();
+      if(pointer){const dx=pointer.x-rect.left-rect.width/2,dy=pointer.y-rect.top-rect.height/2;if(Math.hypot(dx,dy)>STEER_DEAD_ZONE){x=dx;z=dy/(120/Math.hypot(120,85));}}
+    }
+    if(!x&&!z)return;
+    const next=sailStep({x:this.target.x,z:this.target.z},{x,z},BOAT_SPEED*dt,this.obstacles);
+    next.x=clamp(next.x,-50000,50000);next.z=clamp(next.z,-50000,50000);
+    const dx=next.x-this.target.x,dz=next.z-this.target.z;
+    if(Math.hypot(dx,dz)>.00001){this.boat.rotation.y=Math.atan2(dx,dz);this.sailing=true;this.target.set(next.x,0,next.z);this.callbacks.hover(null);}
+  }
   private getPinch(){const p=[...this.pointers.values()];return p.length>1?Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y):0;}
   private emitView(){const view=this.getView(),key=`${view.x.toFixed(1)}:${view.z.toFixed(1)}:${view.zoom.toFixed(3)}`;if(key!==this.lastView){this.lastView=key;this.callbacks.view(view,regionAt(view.x,view.z),densityAt(view.x,view.z));}}
   private makeBirds(){
@@ -237,8 +265,7 @@ export class OceanWorld {
     const shell=new THREE.Mesh(hull,wood);shell.castShadow=true;shell.receiveShadow=true;this.boat.add(shell);
     const floor=new THREE.ShapeGeometry(outline,24);floor.rotateX(-Math.PI/2);floor.scale(.75,1,.81);const inner=new THREE.Mesh(floor,inside);inner.position.y=.345;this.boat.add(inner);
     for(const z of [-.65,.45]){const bench=new THREE.Mesh(new THREE.BoxGeometry(1.1,.1,.23),trim);bench.position.set(0,.43,z);bench.castShadow=true;this.boat.add(bench);}
-    for(const side of [-1,1]){const oar=new THREE.Mesh(new THREE.BoxGeometry(1.9,.055,.09),wood);oar.position.set(side*1.15,.43,.1);oar.rotation.y=-side*.35;this.boat.add(oar);const paddle=new THREE.Mesh(new THREE.BoxGeometry(.42,.05,.22),inside);paddle.position.set(side*2,.4,side*.26);paddle.rotation.y=-side*.35;this.boat.add(paddle);}
-    this.boat.rotation.y=-.24;this.host.dataset.boatPresent='true';
+    this.boat.scale.setScalar(BOAT_SCALE);this.boat.rotation.y=Math.PI;this.host.dataset.boatPresent='true';
   }
   private emitGuide(){
     const destination=this.summaries.find(destination=>destination.id===this.selectedId),site=destination?siteFromId(destination.siteId):null;
@@ -259,8 +286,10 @@ export class OceanWorld {
   private animate=(now: number)=>{
     if(this.disposed)return;const dt=Math.min((now-this.lastTime)/1000||.016,.05);this.lastTime=now;
     if(!document.hidden){const t=this.reducedMotion?0:(now-this.time)/1000;
-      this.zoom+=(this.desiredZoom-this.zoom)*(this.reducedMotion?1:Math.min(1,dt*9));this.updateCamera();this.stream();this.emitView();this.emitGuide();this.updateWaterSites();this.water.material.uniforms.uTime.value=t;
-      this.boat.position.set(this.target.x,.12+Math.sin(t*.9)*.035,this.target.z);this.boat.rotation.z=Math.sin(t*.7)*.025;this.focusMaterial.opacity=this.reducedMotion ? .5 : .42+Math.sin(t*1.8)*.14;
+      this.ensureWater();this.moveBoat(dt,now);this.zoom+=(this.desiredZoom-this.zoom)*(this.reducedMotion?1:Math.min(1,dt*9));this.updateCamera();this.stream();this.emitView();this.emitGuide();this.updateWaterSites();this.water.material.uniforms.uTime.value=t;
+      this.boat.position.set(this.target.x,.12,this.target.z);this.focusMaterial.opacity=this.reducedMotion ? .5 : .42+Math.sin(t*1.8)*.14;
+      this.water.material.uniforms.uBoat.value.set(this.target.x,this.target.z,this.boat.rotation.y);this.water.material.uniforms.uMoving.value=this.sailing?1:0;
+      this.host.dataset.sailing=String(this.sailing);this.host.dataset.boatHeading=String(this.boat.rotation.y);this.host.dataset.boatX=String(this.target.x);this.host.dataset.boatZ=String(this.target.z);
       this.birdLife.visible=!this.reducedMotion;this.birdLife.children.forEach((bird,i)=>{bird.position.set(this.target.x+Math.cos(t*.035+i*1.6)*65,9+i,this.target.z+Math.sin(t*.035+i*1.6)*48);bird.rotation.y=-t*.035-i*1.6;});
       this.renderer.render(this.scene,this.camera);if(this.firstFrame){this.firstFrame=false;this.host.dataset.ready='true';this.callbacks.ready();}
     }
@@ -269,7 +298,7 @@ export class OceanWorld {
   private disposeGeometries(group: THREE.Object3D){group.traverse(o=>{if(o instanceof THREE.Mesh)o.geometry.dispose();});}
   dispose(){
     this.disposed=true;cancelAnimationFrame(this.frame);this.observers.disconnect();this.callbacks.view(this.getView(),regionAt(this.target.x,this.target.z),densityAt(this.target.x,this.target.z));
-    const c=this.renderer.domElement;c.removeEventListener('pointerdown',this.onDown);c.removeEventListener('pointermove',this.onMove);c.removeEventListener('pointerup',this.onUp);c.removeEventListener('pointercancel',this.onCancel);c.removeEventListener('lostpointercapture',this.onCancel);c.removeEventListener('pointerleave',this.onLeave);c.removeEventListener('wheel',this.onWheel);c.removeEventListener('contextmenu',this.onContext);c.removeEventListener('keydown',this.onKey);c.removeEventListener('webglcontextlost',this.onContextLost);window.removeEventListener('blur',this.onBlur);
+    const c=this.renderer.domElement;c.removeEventListener('pointerdown',this.onDown);c.removeEventListener('pointermove',this.onMove);c.removeEventListener('pointerup',this.onUp);c.removeEventListener('pointercancel',this.onCancel);c.removeEventListener('lostpointercapture',this.onCancel);c.removeEventListener('pointerleave',this.onLeave);c.removeEventListener('wheel',this.onWheel);c.removeEventListener('contextmenu',this.onContext);c.removeEventListener('webglcontextlost',this.onContextLost);c.removeEventListener('blur',this.onBlur);window.removeEventListener('keydown',this.onKey);window.removeEventListener('keyup',this.onKeyUp);window.removeEventListener('blur',this.onBlur);document.removeEventListener('visibilitychange',this.onVisibility);
     this.disposeGeometries(this.scene);this.water.material.dispose();this.ground.dispose();this.leaves.dispose();this.trunks.dispose();this.flagMaterial.dispose();this.poleMaterial.dispose();this.ringMaterial.dispose();this.focusMaterial.dispose();this.sun.shadow.dispose();this.boatMaterials.forEach(material=>material.dispose());
     const bird=this.birdLife.children[0] as THREE.Mesh|undefined;if(bird)(bird.material as THREE.Material).dispose();this.renderer.dispose();c.remove();
   }

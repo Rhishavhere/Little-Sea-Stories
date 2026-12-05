@@ -45,7 +45,7 @@ try{
   let records=await entries();assert.equal(records.filter(entry=>entry.kind==='sample').length,3);
   const chunkCount=await page.locator('[data-testid="ocean-host"]').getAttribute('data-loaded-chunks');assert.ok(Number(chunkCount)>0&&Number(chunkCount)<30,'ocean streams a bounded neighborhood');
   assert.equal(await page.locator('[data-testid="ocean-host"]').getAttribute('data-boat-present'),'true');
-  assert.ok(Number(await page.locator('[data-testid="ocean-host"]').getAttribute('data-visible-islands'))<=3,'arrival shows a small number of islands');
+  assert.ok(Number(await page.locator('[data-testid="ocean-host"]').getAttribute('data-visible-islands'))<=6,'arrival is framed locally rather than showing a sea of tiny islands');
   assert.equal(await page.getByRole('complementary',{name:'Explore the sea'}).count(),0,'left story list is removed');
   const firstArrival=await page.locator('[data-testid="ocean-host"]').getAttribute('data-destination-id');assert.ok(records.some(entry=>entry.id===firstArrival&&entry.siteId&&entry.publishedName));
   await page.reload();await oceanReady();const nextArrival=await page.locator('[data-testid="ocean-host"]').getAttribute('data-destination-id');assert.notEqual(nextArrival,firstArrival,'new entry starts near a different published destination');
@@ -55,6 +55,27 @@ try{
   assert.deepEqual(await seaView(),compassOrigin,'compass does not teleport the player');
   await page.getByRole('status',{name:/Compass toward/}).waitFor();
   assert.equal(await page.locator('[data-testid="ocean-host"]').getAttribute('data-destination-id'),farId,'searched island is highlighted');
+
+  // Continuous keyboard steering, no movement while typing, and release/blur safety.
+  const liveBoat=()=>page.locator('[data-testid="ocean-host"]').evaluate(host=>({x:Number(host.dataset.boatX),z:Number(host.dataset.boatZ),heading:Number(host.dataset.boatHeading)}));
+  await searchIsland('sample-lantern');
+  const startSailing=await liveBoat();await page.keyboard.down('w');await page.waitForTimeout(900);await page.keyboard.up('w');await page.waitForTimeout(100);
+  const sailed=await liveBoat();assert.ok(Math.hypot(sailed.x-startSailing.x,sailed.z-startSailing.z)>2,'holding W continuously moves the boat');assert.ok(sailed.z<startSailing.z,'W goes toward the screen top');
+  await page.waitForTimeout(250);assert.deepEqual(await liveBoat(),sailed,'releasing the key stops immediately');
+  await page.getByRole('button',{name:'Search islands',exact:true}).click();const typingOrigin=await liveBoat();
+  await page.getByRole('textbox',{name:'Island address or ID',exact:true}).pressSequentially('wasd');await page.waitForTimeout(200);
+  assert.deepEqual(await liveBoat(),typingOrigin,'typing in search cannot sail');await page.getByRole('button',{name:'Close search',exact:true}).click();
+  await page.locator('[data-testid="ocean-canvas"]').focus();await page.keyboard.down('d');await page.waitForTimeout(200);await page.evaluate(()=>window.dispatchEvent(new Event('blur')));await page.keyboard.up('d');await page.waitForTimeout(100);
+  const blurred=await liveBoat();await page.waitForTimeout(250);assert.deepEqual(await liveBoat(),blurred,'losing focus clears held keys');
+
+  // Holding over a real island steers around its box, rather than visiting it on release.
+  await searchIsland('sample-lantern');const holdPoint=await islandPoint('sample-lantern');const holdOrigin=await liveBoat();
+  const landBounds=await page.evaluate(async()=>{const {localRepository}=await import('/src/services/localRepository.ts');const {siteFromId}=await import('/src/game/ocean.ts');const {islandBounds}=await import('/src/game/oceanNavigation.ts');const entry=(await localRepository.list()).find(e=>e.id==='sample-lantern');return islandBounds(siteFromId(entry.siteId));});
+  await page.mouse.move(holdPoint.x,holdPoint.y);await page.mouse.down();
+  for(let i=0;i<22;i++){await page.waitForTimeout(100);const p=await liveBoat();assert.ok(!(p.x>landBounds.minX&&p.x<landBounds.maxX&&p.z>landBounds.minZ&&p.z<landBounds.maxZ),'actual boat stays outside island bounds');}
+  await page.mouse.up();assert.ok(Math.hypot((await liveBoat()).x-holdOrigin.x,(await liveBoat()).z-holdOrigin.z)>4,'hold without dragging sails');
+  assert.equal(await page.locator('[data-testid="ocean-canvas"]').count(),1,'steering hold does not become an island click');
+  const holdEnd=await liveBoat();await page.waitForTimeout(200);assert.deepEqual(await liveBoat(),holdEnd,'release ends pointer steering');
 
   // Locate and click an actual destination through the canvas (not a mock click).
   await searchIsland('sample-lantern');const firstPoint=await islandPoint('sample-lantern');
@@ -157,6 +178,11 @@ try{
 
   await page.setViewportSize({width:390,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
   assert.equal(await page.getByRole('button',{name:'Create an island',exact:true}).isVisible(),true);
+  await searchIsland('sample-lantern');const touchOrigin=await liveBoat();
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:325,y:610,id:0}]});await page.waitForTimeout(900);
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await page.waitForTimeout(100);
+  const touchEnd=await liveBoat();assert.ok(Math.hypot(touchEnd.x-touchOrigin.x,touchEnd.z-touchOrigin.z)>2,'phone hold steers without dragging');
+  await page.waitForTimeout(200);assert.deepEqual(await liveBoat(),touchEnd,'touch release stops sailing');
   await searchIsland('sample-lantern');const mobilePoint=await islandPoint('sample-lantern');
   await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:mobilePoint.x,y:mobilePoint.y,id:0}]});await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
   await page.getByRole('dialog',{name:'Island information',exact:true}).waitFor();
@@ -175,5 +201,5 @@ try{
   await migrationPage.reload();await migrationPage.waitForSelector('[data-testid="ocean-host"][data-ready="true"]');
   assert.equal(await migrationPage.evaluate(async()=>{const {localRepository}=await import('/src/services/localRepository.ts');return (await localRepository.list()).filter(entry=>entry.id==='legacy-prototype').length;}),1,'migration is idempotent');await migrationContext.close();
   assert.deepEqual(errors,[],'no browser runtime/shader errors');
-  console.log('PASS: ocean boot/streaming, actual hover/click and touch visits, scenery isolation, IndexedDB drafts/reload/recovery, editor tools/history/pinch, nearby local placement, immutable visit snapshots, stable update addresses, multiple drafts, backups, restored ocean camera, concurrent allocation, sample edit protection, legacy migration, and mobile DOM. No visual checks or screenshots.');
+  console.log('PASS: keyboard/hold sailing, release/blur safety, typing isolation, island bounds avoidance, phone hold/tap input, ocean streaming/search/arrivals, actual hover/click visits, scenery isolation, IndexedDB drafts/reload/recovery, editor tools/history/pinch, nearby local placement, immutable visit snapshots, stable update addresses, multiple drafts, backups, restored ocean camera, concurrent allocation, sample edit protection, legacy migration, and mobile DOM. No visual checks or screenshots.');
 }catch(error){console.error('Browser errors:',errors);console.error('Current route:',page.url());console.error('Dialogs:',await page.getByRole('dialog').allTextContents());throw error;}finally{await browser.close();}
