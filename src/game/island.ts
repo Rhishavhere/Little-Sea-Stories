@@ -134,7 +134,7 @@ export function parseIsland(raw: string): Island {
     || !Array.isArray(obj.heights) || obj.heights.length !== GRID*GRID || !obj.heights.every(n => finite(n,-1,3))
     || !Array.isArray(obj.grass) || obj.grass.length !== GRID*GRID || !obj.grass.every(n => finite(n,0,1))
     || !Array.isArray(obj.objects) || obj.objects.length > MAX_OBJECTS
-    || !Array.isArray(obj.points) || obj.points.length > MAX_POINTS) throw new Error('This file is not a supported Ocenia island.');
+    || !Array.isArray(obj.points) || obj.points.length > MAX_POINTS) throw new Error('This file is not a supported Little Sea Stories island.');
   const ids = new Set<string>();
   for (const a of [...obj.objects, ...obj.points]) {
     if (!a || !str(a.id,100) || ids.has(a.id) || !finite(a.x,-SIZE/2+0.5,SIZE/2-0.5) || !finite(a.z,-SIZE/2+0.5,SIZE/2-0.5)) throw new Error('Invalid island placement.');

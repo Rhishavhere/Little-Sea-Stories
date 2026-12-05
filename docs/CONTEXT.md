@@ -1,47 +1,41 @@
-# Current context
+# Little Sea Stories: current context
 
-## Project and collaboration
+## Collaboration and constraints
 
-The user is building a complete browser game and wants durable Markdown project memory. They authorized and accepted the prototype and now request planning the main game, prerequisites, multiple islands/storage, beta capacity/counts, and manual asset creation. Current implemented stack: TypeScript, React, direct Three.js 0.180, Vite. Main-game baseline is documented in MAIN_GAME_PLAN.md: retain rendering/frontend and ordinary CSS (CSS Modules/tokens as organized), plan Router/Zustand/TanStack Query/IndexedDB, and recommend Supabase backend with Cloudflare Pages hosting. These services are not provisioned; no spending or publication is authorized.
+The user named the game Little Sea Stories and authorized building the local ocean loop after accepting the Three.js editor prototype. They own ALL visual review: no screenshots or agent visual assessment. Functional/build/DOM checks are fine. They authorized Git branches, commits, and pushes; the current branch is feature/local-ocean-loop, created by the user after sandbox Git writes failed.
 
-The user owns all visual checks. Use build, data, runtime, and DOM checks without screenshots or agent visual judgments. They have returned from AFK and described the first prototype as beautiful and working.
+Use free Vercel/Supabase for the eventual very small invited beta. No paid upgrades or cloud provisioning/deployment is authorized merely by that choice. Assets and all custom GLB/catalogue/preview pipeline work are explicitly deferred; the current procedural models are approved.
 
-## Current product direction
+## Product decisions
 
-- A peaceful ocean of personal player-created islands, carrying designs, notes, stories, and visitor replies.
-- Two views: lightweight procedural ocean markers and a detailed authored island view. The marker silhouette need not match the actual island.
-- Permanent owned/free island slots and stable addresses. Noise controls slot density: dense neighborhoods connected by sparse waters, with future surprises/easter eggs along journeys. Random per-session reassignment and radial settlement growth are superseded.
-- Regional addresses take visitors to a friend's neighborhood, followed by a local voyage to the island. Long inter-region sailing remains an exploration option.
-- Distinguish slot density, claim occupancy, and public published-content density. Arrival/claim recommendations should help a small initial population settle rather than scatter across an enormous world.
-- Creation starts on calm water with a name/template chooser, then responsive terrain painting and curated decorations. The ocean marker does not dictate the authored terrain.
-- Island visits use camera pan/zoom and clickable objects, no walking.
-- One main creator note and five optional spatial story points. Points may eventually attach to objects or use standalone markers. Paid extras should be bounded, with no discovery advantage; premium decorations are planned. Pricing and final text limits remain open.
-- Earlier ownership intention remains: one island without registration; accounts for multiple/private islands. Recovery, access permissions, and purchase entitlements need deliberate design. Do not promise literal eternal storage.
+- Browser game, TypeScript/React/Vite/direct Three.js; regular CSS. No walking.
+- Noise-driven dense neighborhoods and sparse travel waters, fixed procedural geography and stable region/site IDs.
+- All ocean silhouettes are procedural. Only actual visitable creations show identity on hover and open an authored island; scenery has no claim/build interaction. Touch has an equivalent visit card.
+- Players cannot choose or claim locations. Production addresses are to be assigned automatically by the backend, then permanent. Regional friend links will arrive in that neighborhood for a local voyage.
+- Separate Create Island flow: name/template, terrain brushes, curated objects, main creator note and five optional spatial story points.
+- No account to explore/build/resume. Pre-account authored data stays local. At Done/Publish, account creation/sign-in and acknowledged server transfer are planned. Keep local data through failed signup/upload. No anonymous backend auth merely to start editing.
+- Paid extras later must not buy discovery advantages. Privacy, recovery, moderation, guestbooks, and quotas need backend enforcement. These online systems are not implemented.
 
-## Implemented prototype
+## Implemented local milestone
 
-One local editable island with three starting templates; bounded 97 x 97 heightfield, real 3D depth, blended grass/sand, animated shader water, soft lighting, procedural decorations, story flags, creator note, visit mode, undo/redo, browser saving, and validated JSON backup export/import. Optional ocean audio starts off. See IMPLEMENTATION.md for details and limits.
+See LOCAL_SEA_MILESTONE.md. The home screen is now a streamed procedural ocean, with three clearly labeled sample islands in two neighborhoods. Hover/click or touch-card visits open the actual saved island read-only. Return restores ocean position/zoom. Scenery cannot open the editor. Create is a separate action.
 
-The user requested and received these changes after their first review:
+Multiple drafts persist in IndexedDB, behind LocalIslandRepository. The old ocenia.island.v1 save is migrated without deleting it. A synchronous temporary recovery journal protects pending edits before asynchronous storage acknowledgement. My islands resumes drafts separately. Each draft and placed visit snapshot are separate; draft autosaves never update the placed island silently.
 
-1. Inverted vertical panning; horizontal direction unchanged, with camera-relative mapping throughout orbit.
-2. Renamed Carve water to Carve land; its internal saved/tool identifier remains water for compatibility.
-3. Drag-based Orbit tool, plus right-drag orbit in Pan mode. The user rejected the initial slider and requested a smaller arc. Current limit is 45 degrees either side of the original view (90 total), entirely front-facing. No slider remains. Camera radius and elevation stay fixed; no roll or rear orbit. Default framing is preserved, and Center island resets pan/zoom/angle. Camera tool selection preserves visit mode.
+Explicit local-testing exception requested by user: Place in local sea automatically assigns a nearby unoccupied procedural site, centered near the creation origin. It saves a local snapshot and returns to exploration. Update in local sea keeps that address and updates the snapshot. This is not online publication or an account substitute. Initial arrival is fixed for repeatable testing; production random dense/sparse arrivals and backend allocation remain planned.
 
-Camera math is isolated in src/game/camera.ts. The user asked to learn the technical and art workflow: docs/HOW_IT_WORKS.md explains actual code, shaders, data, saving, and where to change appearance, assets, templates, and mechanics.
+Accepted editor remains: 97 x 97 heightfield, animated shader water, soft lighting, existing procedural decorations, main note/five story flags, undo/redo, import/export. Pan Y is inverted. Carve land retains internal water tool ID. Orbit uses horizontal drag or right-drag in Pan mode, limited to 45 degrees either side of original view, fixed elevation/no roll/rear view. No rotation slider.
 
-## Running and verification
+## Code and checks
 
-Desktop dev server: http://127.0.0.1:5173/; restart with npm run dev if needed. The user asked for LAN mobile access, then explicitly asked to stop it. The LAN server on port 5174 has been stopped. Do not restart it unless requested. npm run dev:lan remains available for future use.
+src/App.tsx is the routing/repository shell. src/features/island/IslandEditor.tsx contains the extracted editor with injected save/place callbacks. src/features/ocean/Ocean.tsx and ocean.css contain sea UI. src/game/OceanWorld.ts streams merged procedural chunk geometry. src/game/ocean.ts holds deterministic geography/addresses/allocation. src/services/localRepository.ts handles IndexedDB, migration, and recovery.
 
-Eleven domain/camera tests cover the current editor and drag-orbit math. Browser checks exercise actual horizontal drags, orbit bounds/reset, right-drag in Pan mode, vertical-drag isolation, visit/mobile camera tools, and ensuring view changes do not edit the island, alongside terrain undo/redo, pinch isolation, notes, stories, and backup recovery. No visual review performed by the agent. Vite emits a size advisory for the Three.js bundle, not a build failure. Target-device performance is not yet validated.
+Native hash routes support reload/back navigation for this local milestone. No new packages were needed; planned Router/Zustand/TanStack Query are not installed yet. Online repositories remain future work, not an excuse for a renderer rewrite.
 
-## Next work
+15 domain/camera/geography tests pass. TypeScript/production build and the expanded Edge behavior suite pass, including real hover/click and touch visits, noninteractive scenery, multiple drafts/reload, editor tools/history/pinch, nearby allocation, fixed update addresses, draft/snapshot separation, backups/recovery, restored camera, concurrent placements, sample edit protection, and legacy migration. No screenshots/visual review or real-device performance claim. Three.js chunk-size advisory remains.
 
-The user considers the prototype check complete. Main-game planning is the current phase. MAIN_GAME_PLAN.md contains architecture, data/permission boundaries, beta scope recommendations, counts, measured data-size estimates, and release gates. ASSET_WORKFLOW.md explains manual Blender/GLB authoring and the planned asset catalogue/preview pipeline.
+Desktop server remains http://127.0.0.1:5173/. The LAN server was stopped at the user's request; do not restart it without a new request. Designs/addresses are browser-local; export/import moves designs, not global ownership or the sea catalogue.
 
-Async questions are pending: 100–300 invited testers versus larger/public beta; free versus paid monthly budget; guest-first identity with email linking versus requiring email before claim. Do not invent answers. A small invited beta is the working recommendation. Distinguish concurrency/load-test targets, creator identity counts, public-island counts, and approximate online sessions; none is a guaranteed human count or provider capacity promise.
+## Next
 
-Next implementation sequence proposed: preserve/refactor the accepted prototype and add asset manifest/GLB preview loading; build two local ocean neighborhoods with stable slots/regions/transitions; then the online claim/save/publish/visit loop; recovery/guestbooks/moderation/metrics; release hardening and staged invites. Shared ocean geography, online services, and payments are not implemented yet. No application behavior was changed during this planning turn.
-
-Use README.md as the document index; docs/DECISIONS.md and the topic documents retain design history and open choices. Historical 2D story-game, unrestricted 3D, and randomly assigned discovery-marker suggestions must not silently replace current decisions.
+Finish the Git checkpoint/push if sandbox permits; otherwise report the exact blockage and request the user's normal-terminal help. The user should review the new ocean/create/visit loop. Subsequent work connects the backend/account-at-publish flow, public guestbooks/moderation/metrics, and release hardening. Keep the game name and documentation current; consult MAIN_GAME_PLAN.md and DECISIONS.md for design history.

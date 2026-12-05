@@ -1,5 +1,11 @@
 # Implementation status
 
+## Current milestone update: Little Sea Stories local sea
+
+The user named the game Little Sea Stories and authorized the next local game loop. It is now implemented: streamed procedural ocean, three labeled sample stories, hover/click and touch visits, read-only island views, multiple resumable IndexedDB drafts, nearby automatic local placement, stable update addresses, and return-to-sea camera restoration. See `LOCAL_SEA_MILESTONE.md` for current behavior, files, test evidence, and limitations. The older prototype details below remain useful for terrain/rendering history; its claims that no ocean/multi-draft layer exists are superseded.
+
+Current checks pass: 15 domain/camera/geography tests, TypeScript/production build, and the expanded headless Edge game-loop suite including touch visits, recovery journal, and legacy migration. All visual review remains with the user. No accounts, cloud services, public publishing, or custom asset pipeline have been added. Local Place in sea is an explicit testing flow, not online publication.
+
 ## Current milestone
 
 First local island-editor prototype. The user explicitly authorized implementation, confirmed browser delivery, and reserved all visual review for themselves. Automated checks may inspect runtime errors, DOM behavior, and saved data; do not take screenshots or assess visual quality on their behalf.

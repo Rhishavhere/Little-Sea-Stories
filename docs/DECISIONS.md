@@ -1,6 +1,8 @@
 # Decision log
 
-Delivery platform is confirmed: browser game. The user accepted the direct Three.js/React/TypeScript/Vite prototype and requested main-game planning. MAIN_GAME_PLAN.md selects the technical baseline; Supabase backend and Cloudflare Pages hosting are planning recommendations, with no provisioning/spending authorization. Beta size, budget, and guest-account questions are pending.
+Official game name: **Little Sea Stories**, explicitly supplied by the user when authorizing the local ocean implementation.
+
+Delivery platform is confirmed: browser game. The user accepted the direct Three.js/React/TypeScript/Vite prototype. MAIN_GAME_PLAN.md contains the main-game baseline. User selected free Vercel/Supabase, very basic invited testing, local-only pre-account building, and account-based server transfer at Done/Publish. No paid spending or cloud deployment is authorized merely by those choices.
 
 This log distinguishes user direction from unapproved proposals. It summarizes the imported conversation rather than claiming a later approval.
 
@@ -46,7 +48,19 @@ This log distinguishes user direction from unapproved proposals. It summarizes t
 | Prototype validated; move to main-game/beta planning | Explicit user instruction | Preserve accepted look and controls; plan foundations before extending |
 | Retain React/TypeScript/Vite/direct Three.js and regular CSS | Main-game planning selection | Avoid framework/styling migration; organize tokens and feature styles |
 | Router, Zustand, TanStack Query, IndexedDB repository layer | Main-game planning selection, not installed | Add at relevant milestones; high-frequency render state remains outside React updates |
-| Supabase backend and Cloudflare Pages static hosting | Planning recommendations | Account/provider setup, budget, and any spend remain pending |
-| Blender source → GLB catalogue/preview workflow | Manual asset pipeline recommendation | Asset contract documented; importer/gallery still to implement |
+| Free Supabase backend and free Vercel hosting | Explicit user selection | Replaces Cloudflare recommendation; no paid upgrades authorized |
+| Blender source → GLB catalogue/preview workflow | Explicitly deferred by user | Keep current models; guide remains future reference, not a prerequisite |
+| Very basic invited beta | Explicit user selection | Start small; exact count not fixed, earlier numerical targets remain planning scenarios |
+| Explore, select/claim locally, build, and resume without an account | Explicit user direction | All authored data stays local until Done/Publish/account handoff |
+| Account creation/sign-in at Done/Publish, then server data transfer | Explicit user direction | Preserve local copy until acknowledged; auth completion alone is not save success |
+| Pre-account slot choice provisional; transactional global claim at upload | Superseded | User removed player site selection; no nearby-conflict dialog needed |
+| Players cannot choose or claim geographic locations | Latest explicit user direction | Create separately; backend assigns addresses randomly under geography rules |
+| Empty ocean islands are procedural, noninteractive scenery | Latest explicit user direction | No blank editor, claim prompt, or fake identity when clicked |
+| Real visitable islands expose title/author on hover and enter actual saved view | Latest explicit user direction | Touch equivalent and subtle discovery cue still to design; access rules remain enforced |
+| Random arrival may be in dense or sparse regions | Latest explicit user direction | Beta active footprint/weighting to tune; density does not guarantee real content |
+| Assign permanent address at first publication | Implementation recommendation | Allocation collisions retry atomically; exact Done/Publish distinction still open |
+| Nearby automatic addresses for created islands during local testing | Explicit user direction, implemented | Place in local sea snapshots a draft locally; no accounts or public upload, stable site on later updates |
+| Local ocean, read-only visits, multiple resumable drafts | Authorized implementation milestone, completed | Existing models retained; three sample stories labeled; old save migrated without deleting it |
+| Use Git branches, commits, and pushes as required | Explicit user authorization | Feature branch feature/local-ocean-loop created by user because sandbox cannot write Git metadata |
 
 Update this log when the user chooses an option; update the context and relevant design document at the same time.

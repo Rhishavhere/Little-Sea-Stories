@@ -1,10 +1,35 @@
 # Discovery and coordinates
 
+## Current authoritative update: automatic addresses, scenery-only empty islands
+
+The latest user change supersedes all player-selected/claimable-location rules below. Earlier sections are retained as design history, not current requirements.
+
+- Players cannot choose, claim, or reserve a geographic location.
+- The ocean contains simple procedurally generated island representations distributed by the noise density map. Dense and sparse regions remain meaningful geography.
+- Real player islands receive an automatically/randomly assigned permanent address. Recommended assignment timing is the first successful publication, after account creation and validated upload; a local draft does not need a world address.
+- The assignment is made once and persisted. Random allocation is not per-session reassignment; permanent neighbors and regional friend addresses remain intact.
+- Only real, published islands that the visitor is allowed to access are interactive. Desktop hover shows island title and author; clicking enters the actual saved authored island.
+- Procedural islands without actual player content are noninteractive scenery: no claim prompt, no empty editor, no fake owner/title. Owner drafts and restricted content do not become publicly clickable merely because an owner exists.
+- Players may begin in either dense or sparse regions at random. A new-island action is separate from selecting ocean scenery and opens the existing local template/editor flow.
+- Local-first building and account-at-Done/Publish remain unchanged. No pre-account slot claim, anonymous reservation, or selected-address conflict UX is needed.
+
+### Implementation consequences and recommendations
+
+The backend allocator randomly chooses an eligible unassigned procedural site, validates world/version/region and quotas, then commits the binding under a unique constraint. Concurrent allocation collisions retry internally; a local draft ID makes publication idempotent. The creator never loses their design because an allocator candidate was taken. Address allocation still requires concurrency handling even though user-selected conflicts disappear.
+
+For a tiny beta, choose random spawn and allocation candidates within a bounded active world footprint that includes both dense and sparse regions. Do not sample uniformly from an unbounded coordinate plane; otherwise a handful of published islands could be impossibly far apart. The exact active bounds/expansion policy remains to choose. The world may appear endless and generate scenery beyond this footprint without scattering the initial community everywhere.
+
+Recommended discoverability: distinguish actual visitable markers subtly from scenery so users do not have to hover every rock to discover which ones work. The user has specified hover labels; the visual cue is a recommendation to review. On touch devices, provide an equivalent tap information card/visit action instead of requiring hover. Return visits and browser back should preserve the original ocean position.
+
+Recommended Done/Publish distinction remains: Done saves an authenticated private draft; Publish assigns the address if needed and makes a validated revision discoverable. Exact wording/timing is still to finalize; do not repeatedly reallocate a published island after edits.
+
+## Design history (superseded where incompatible)
+
 Creation-flow update: the user subsequently replaced fully blank editing with calm water followed by a name/template chooser, then terrain editing. See `VISION_AND_EXPERIENCE.md`. References to a blank canvas below describe the earlier proposal.
 
-## Current model — latest user clarification
+## Earlier model — player-claimable slots
 
-This section supersedes incompatible earlier proposals below, which are retained as design history.
+This was the previous slot-claim model. The automatic-address update above now takes precedence.
 
 - The apparently endless ocean contains fixed procedurally generated island **slots**. Slots are owned or free. Keep stable addresses/positions; do not randomly reassign real islands on each visit.
 - An owned slot opens its real saved island view, including its creator-authored shape, terrain, decorations, and content. Its ocean silhouette is a representation, not the real terrain.

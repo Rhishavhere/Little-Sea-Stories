@@ -1,6 +1,8 @@
-# How Ocenia works, and how to change its art
+# How Little Sea Stories works, and how to change its art
 
 This guide describes the local browser prototype we actually have. It is not a description of an online world that has already been built.
+
+The game now also has a local ocean and multiple saved islands. See [the local sea milestone](LOCAL_SEA_MILESTONE.md) for the chunk renderer, nearby addresses, draft/snapshot separation, routing, and migration. Custom asset/pipeline work is deferred; its sections below are future guidance.
 
 ## The big picture
 
@@ -33,7 +35,7 @@ Run `npm install` once to install the pinned libraries. Then run `npm run dev` a
 
 `index.html` loads `src/main.tsx`, which mounts the React `App`. The app tries to read a saved island from browser storage. If there is no save, it prepares an underwater canvas and shows the name/template chooser. Selecting a template builds the starting island document.
 
-Inside a React effect, `App` creates a `World` instance in the canvas container. `World` creates the Three.js renderer, scene, camera, terrain, water, decorations, story markers, lighting, and event listeners. It starts a `requestAnimationFrame` loop to draw the scene.
+`App` is now the routing/storage shell. It mounts either the ocean or the extracted `IslandEditor`. Inside a React effect, `IslandEditor` creates a `World` instance in its canvas container. `World` creates the Three.js renderer, scene, camera, terrain, water, decorations, story markers, lighting, and event listeners. It starts a `requestAnimationFrame` loop to draw the scene. The ocean uses its own `OceanWorld` while active; the previous scene is disposed when switching.
 
 Vite's development server uses hot updates, so editing source normally updates the browser without manually building the app. It may reload or recreate parts of the scene. Export an island backup before experimenting, especially when changing templates or saved-data formats.
 
@@ -156,7 +158,7 @@ Scene cleanup removes listeners and releases geometries, textures, materials, sh
 
 At the start of a stroke we take a document snapshot. At the end it becomes one undo checkpoint, regardless of how many points were edited. Canceling a provisional touch stroke does not commit that checkpoint. History holds up to 35 previous snapshots; editing after an undo clears the old redo branch.
 
-Changes are saved to `localStorage` after about 650 milliseconds without another completed edit. Saving the last pending action is also attempted when the page is hidden or left. Export downloads the same document as JSON. Import checks schema version, dimensions, finite values, counts, text limits, and placements before replacing the current document.
+Each creation is saved to IndexedDB after about 650 milliseconds without another completed edit. A temporary synchronous localStorage journal covers unacknowledged changes during interruption; the original prototype's storage key is retained only for migration. Saving the last pending action is also attempted when the page is hidden or left. Export downloads the authored document as JSON. Import checks schema version, dimensions, finite values, counts, text limits, and placements before replacing the current draft. It does not change the snapshot placed in the local sea until Update in local sea.
 
 There is no server database yet. Browser storage belongs to a particular origin and browser. `localhost:5173`, a LAN IP on port 5174, and your phone are separate places for saves. Export/Import moves a creation between them. Neither a local object ID nor local storage proves online ownership.
 
@@ -175,9 +177,9 @@ Most appearance changes do not require changing brush logic. Start with the smal
 | Flag appearance and label | `models.ts` → `makeStoryMarker()`. |
 | Template shape and starting layout | `island.ts` → `createIsland()`. |
 | Brush behavior and strength | `island.ts` → `applyBrush()`; `World.ts` controls input sampling. |
-| Brush names, tool categories, forms, interface copy | `App.tsx`. |
+| Brush names, tool categories, forms, interface copy | `features/island/IslandEditor.tsx`. |
 | UI palette, type, spacing, panels, responsive layout | `styles.css`. |
-| Story-point count and text limits | `island.ts` constants/validation and `App.tsx` form limits. |
+| Story-point count and text limits | `island.ts` constants/validation and `IslandEditor.tsx` form limits. |
 
 ### Example: make the trees softer and warmer
 
@@ -203,7 +205,7 @@ Adding a complete new placeable kind crosses several files:
 
 1. Add its stable kind identifier to the type and `OBJECTS` list in `island.ts`.
 2. Add the geometry/material construction in `makeDecoration()`.
-3. Add a catalogue button in `App.tsx`.
+3. Add a catalogue button in `features/island/IslandEditor.tsx`.
 4. Decide its placement footprint and whether anchor protection needs a larger patch.
 5. If it should appear in templates, add starting placements in `createIsland()`.
 6. Check save/import validation, placement, undo, and restored rendering.
@@ -232,7 +234,7 @@ Choose one representative scene and compare changes there. Export a backup, chan
 
 The repeated objects are not yet instanced, and terrain refresh currently updates the entire small grid during strokes. Shadow rendering is relatively expensive. Real-device profiling should guide optimization; passing headless behavior tests does not establish a mobile frame-rate target.
 
-The endless ocean, regional discovery, shared island storage, accounts, secure ownership, access permissions, guestbooks, and payments are still future work. They should connect to the island document model without making terrain editing depend on a network connection for every brush sample.
+A deterministic local ocean, regional scenery, automatic nearby test addresses, and island discovery now exist. Shared online storage, accounts, secure server ownership, access permissions, guestbooks, and payments remain future work. They should connect to the island document model without making terrain editing depend on a network connection for every brush sample.
 
 ## Checks to use while developing
 

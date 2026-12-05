@@ -1,0 +1,154 @@
+// Runtime/data/DOM checks only. The user owns visual review; no screenshots.
+import { chromium } from 'playwright';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+const browser=await chromium.launch({headless:true,channel:'msedge',args:['--enable-webgl','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+const context=await browser.newContext({viewport:{width:1440,height:900}});
+const page=await context.newPage();
+const errors=[];
+page.on('pageerror',error=>errors.push(error.message));
+page.on('console',message=>{if(message.type()==='error')errors.push(message.text());});
+const url=process.env.OCENIA_TEST_URL||'http://127.0.0.1:5173/';
+const entries=()=>page.evaluate(async()=>{const {localRepository}=await import('/src/services/localRepository.ts');return localRepository.list();});
+const draft=id=>page.evaluate(async id=>{const {localRepository}=await import('/src/services/localRepository.ts');return localRepository.read(id,'draft');},id);
+const publication=id=>page.evaluate(async id=>{const {localRepository}=await import('/src/services/localRepository.ts');return localRepository.read(id,'publication');},id);
+async function waitSaved(id,field,value){
+  const deadline=Date.now()+10000;
+  while(Date.now()<deadline){if((await draft(id))[field]===value)return;await page.waitForTimeout(80);}
+  assert.equal((await draft(id))[field],value,`draft ${field} should finish saving`);
+}
+const oceanReady=()=>page.waitForSelector('[data-testid="ocean-host"][data-ready="true"]');
+const editorReady=()=>page.waitForSelector('[data-testid="world-host"][data-ready="true"]');
+
+try{
+  await page.goto(url);await oceanReady();
+  assert.match(await page.title(),/Little Sea Stories/);
+  let records=await entries();assert.equal(records.filter(entry=>entry.kind==='sample').length,3);
+  const chunkCount=await page.locator('[data-testid="ocean-host"]').getAttribute('data-loaded-chunks');assert.ok(Number(chunkCount)>0&&Number(chunkCount)<30,'ocean streams a bounded neighborhood');
+  assert.ok(Number(await page.locator('[data-testid="ocean-host"]').getAttribute('data-scenery-count'))>10);
+
+  // Locate and click an actual destination through the canvas (not a mock click).
+  await page.getByRole('button',{name:'Locate The light we leave',exact:true}).click();
+  await page.mouse.move(720,450);await page.getByRole('tooltip',{name:'Island information'}).waitFor();
+  await page.mouse.click(720,450);await editorReady();
+  await page.getByRole('heading',{name:'The light we leave',exact:true}).waitFor();
+  assert.equal(await page.getByRole('region',{name:'Island editor'}).count(),0,'visitors cannot edit');
+  await page.keyboard.press('Escape');assert.equal(await page.getByRole('region',{name:'Island editor'}).count(),0,'Escape cannot unlock a sample');
+  await page.getByRole('button',{name:'Creator’s note'}).click();await page.getByRole('dialog').getByText(/The light stays on, even when nobody is expected/).waitFor();await page.getByRole('button',{name:'Back to the island',exact:true}).click();
+  await page.getByRole('button',{name:'Return to the sea',exact:true}).click();await oceanReady();
+
+  // Center on an unoccupied procedural site. Clicking scenery must do nothing.
+  const scenery=await page.evaluate(async()=>{
+    const {localRepository}=await import('/src/services/localRepository.ts');const {sitesInChunk}=await import('/src/game/ocean.ts');
+    const occupied=new Set((await localRepository.list()).map(entry=>entry.siteId));const site=sitesInChunk(0,0).find(site=>!occupied.has(site.id));
+    await localRepository.saveView({x:site.x,z:site.z,zoom:1});return site;
+  });
+  await page.reload();await oceanReady();await page.mouse.click(720,450);
+  assert.equal(await page.getByRole('dialog',{name:'Somewhere to call your own.'}).count(),0);
+  assert.equal(await page.locator('[data-testid="ocean-canvas"]').count(),1,'scenery does not open an editor');
+
+  // Multiple drafts persist locally; the sea gets an explicit snapshot only on placement.
+  await page.getByRole('button',{name:'Create an island',exact:true}).click();
+  await page.getByRole('textbox',{name:'Island name',exact:true}).fill('A browser test island');
+  await page.getByRole('button',{name:'Make this my island',exact:true}).click();await editorReady();
+  const id=await page.evaluate(()=>location.hash.split('/')[2]);await waitSaved(id,'name','A browser test island');
+  assert.equal((await entries()).find(entry=>entry.id===id).siteId,null,'a local draft has no chosen address');
+  await page.getByRole('button',{name:'Creator’s note'}).click();await page.getByRole('textbox',{name:'Creator note',exact:true}).pressSequentially('A persisted note.');
+  await page.getByRole('textbox',{name:'Creator note',exact:true}).fill('A persisted note from a browser check.');await page.getByRole('button',{name:'Keep these words'}).click();await waitSaved(id,'note','A persisted note from a browser check.');
+  await page.reload();await editorReady();await page.getByRole('heading',{name:'A browser test island',exact:true}).waitFor();
+  assert.equal((await draft(id)).note,'A persisted note from a browser check.');
+  assert.equal(await page.getByRole('button',{name:'Carve land',exact:true}).count(),1);
+
+  const original=await draft(id);
+  await page.getByRole('button',{name:'Orbit camera',exact:true}).click();
+  await page.mouse.move(700,450);await page.mouse.down();await page.mouse.move(1000,500,{steps:9});await page.mouse.up();
+  const defaultAngle=Math.atan2(23,34)*180/Math.PI;
+  await page.waitForFunction(angle=>Math.abs(Number(document.querySelector('[data-testid="world-host"]').dataset.viewAngle)-(angle-45))<.02,defaultAngle);
+  assert.deepEqual(await draft(id),original,'orbit does not edit the island');
+  await page.getByRole('button',{name:'Center island',exact:true}).click();await page.waitForTimeout(500);
+
+  await page.getByRole('button',{name:'Grow land',exact:true}).click();
+  await page.mouse.move(830,410);await page.mouse.down();await page.waitForTimeout(300);await page.mouse.move(850,430,{steps:8});await page.mouse.up();await page.waitForTimeout(850);
+  const painted=await draft(id);assert.notDeepEqual(painted.heights,original.heights);
+  await page.getByRole('button',{name:'Undo',exact:true}).click();await page.waitForTimeout(850);assert.deepEqual((await draft(id)).heights,original.heights);
+  await page.getByRole('button',{name:'Redo',exact:true}).click();await page.waitForTimeout(850);assert.deepEqual((await draft(id)).heights,painted.heights);
+
+  const cdp=await context.newCDPSession(page);
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:700,y:450,id:0}]});
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:700,y:450,id:0},{x:800,y:450,id:1}]});
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:680,y:450,id:0},{x:820,y:450,id:1}]});await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  await page.waitForTimeout(850);assert.deepEqual((await draft(id)).heights,painted.heights,'pinch never paints');
+  await page.getByRole('button',{name:'Center island'}).click();await page.waitForTimeout(600);
+  await page.getByRole('tab',{name:'Stories',exact:true}).click();await page.mouse.click(720,450);
+  await page.getByRole('textbox',{name:'Story title',exact:true}).pressSequentially('A small discovery');await page.getByRole('textbox',{name:'Story text',exact:true}).fill('These words belong to a place.');await page.getByRole('button',{name:'Plant this story'}).click();await page.waitForTimeout(850);
+  assert.equal((await draft(id)).points.length,1);
+
+  await page.getByRole('button',{name:'Place in local sea',exact:true}).click();await oceanReady();
+  const placed=(await entries()).find(entry=>entry.id===id);assert.ok(placed.siteId);
+  const site=await page.evaluate(async siteId=>{const {siteFromId}=await import('/src/game/ocean.ts');return siteFromId(siteId);},placed.siteId);
+  assert.ok(Math.hypot(site.x-scenery.x,site.z-scenery.z)<150,'created island is automatically placed nearby');
+  const fixedSnapshot=await publication(id);assert.equal(fixedSnapshot.points.length,1);
+  await page.getByRole('button',{name:'Visit A browser test island',exact:true}).click();await editorReady();
+  assert.equal(await page.getByRole('region',{name:'Island editor'}).count(),0);
+  await page.getByRole('button',{name:/01 A small discovery/}).click();await page.getByText('These words belong to a place.',{exact:true}).waitFor();await page.getByRole('button',{name:'Back to the island',exact:true}).click();
+  await page.getByRole('button',{name:'Edit island',exact:true}).click();await editorReady();
+  await page.getByRole('button',{name:'Creator’s note'}).click();await page.getByRole('textbox',{name:'Creator note',exact:true}).fill('An unfinished revision.');await page.getByRole('button',{name:'Keep these words'}).click();await waitSaved(id,'note','An unfinished revision.');
+  assert.equal((await publication(id)).note,fixedSnapshot.note,'autosave never overwrites the placed snapshot');
+  await page.getByRole('button',{name:'Update in local sea',exact:true}).click();await oceanReady();assert.equal((await entries()).find(entry=>entry.id===id).siteId,placed.siteId,'updates retain the assigned address');assert.equal((await publication(id)).note,'An unfinished revision.');
+
+  // Start another creation; the first one must remain independently editable.
+  await page.getByRole('button',{name:'Create an island',exact:true}).click();await page.getByRole('textbox',{name:'Island name',exact:true}).fill('A second little world');await page.getByRole('button',{name:'Make this my island',exact:true}).click();await editorReady();
+  const secondId=await page.evaluate(()=>location.hash.split('/')[2]);await waitSaved(secondId,'name','A second little world');
+  await page.getByRole('button',{name:'Return to the sea',exact:true}).click();await oceanReady();await page.getByRole('button',{name:'My islands',exact:false}).click();
+  await page.getByRole('button',{name:'Continue building A browser test island',exact:true}).click();await editorReady();assert.equal((await draft(id)).note,'An unfinished revision.');assert.equal((await draft(secondId)).name,'A second little world');
+
+  // Full export and defensive import still work after the editor split.
+  await page.getByRole('button',{name:'Island settings',exact:true}).click();const downloadEvent=page.waitForEvent('download');await page.getByRole('button',{name:'Export island',exact:true}).click();const download=await downloadEvent;
+  assert.deepEqual(JSON.parse(await readFile(await download.path(),'utf8')),await draft(id));
+  await page.getByLabel('Import island file').setInputFiles({name:'bad.json',mimeType:'application/json',buffer:Buffer.from('{"version":1}')});await page.getByText('This file is not a supported Little Sea Stories island.',{exact:true}).waitFor();
+  const valid={...await draft(id),name:'An imported shore'};await page.getByLabel('Import island file').setInputFiles({name:'island.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(valid))});await waitSaved(id,'name','An imported shore');
+  await page.getByRole('button',{name:'Undo',exact:true}).click();await waitSaved(id,'name','A browser test island');
+
+  await page.evaluate(async id=>{const {localRepository}=await import('/src/services/localRepository.ts');const document=await localRepository.read(id,'draft');document.note='Recovered after an interrupted save.';localRepository.stageDraft(id,document);},id);
+  await page.reload();await editorReady();assert.equal((await draft(id)).note,'Recovered after an interrupted save.','recovery journal restores an unacknowledged local draft');
+  assert.equal((await publication(id)).note,'An unfinished revision.','recovery never overwrites the placed snapshot');
+
+  await page.getByRole('button',{name:'Return to the sea',exact:true}).click();await oceanReady();
+  await page.locator('[data-testid="ocean-canvas"]').focus();await page.keyboard.press('ArrowRight');await page.keyboard.press('ArrowUp');await page.waitForTimeout(700);
+  const viewBefore=await page.evaluate(async()=>{const {localRepository}=await import('/src/services/localRepository.ts');return localRepository.readView();});
+  await page.getByRole('button',{name:'Visit The light we leave',exact:true}).click();await editorReady();await page.getByRole('button',{name:'Return to the sea',exact:true}).click();await oceanReady();await page.waitForTimeout(650);
+  const viewAfter=await page.evaluate(async()=>{const {localRepository}=await import('/src/services/localRepository.ts');return localRepository.readView();});assert.deepEqual(viewAfter,viewBefore,'returning restores the same ocean camera');
+
+  // Repository integrity under simultaneous local allocation, using real IndexedDB.
+  await page.evaluate(async()=>{
+    const {localRepository}=await import('/src/services/localRepository.ts');const {createIsland}=await import('/src/game/island.ts');
+    const a=await localRepository.createDraft(),b=await localRepository.createDraft();
+    const [first,second]=await Promise.all([localRepository.placeInSea(a.id,createIsland('haven','Concurrent A')),localRepository.placeInSea(b.id,createIsland('haven','Concurrent B'))]);
+    if(first.siteId===second.siteId)throw new Error('Concurrent local allocation collided');
+    const repeat=await localRepository.placeInSea(a.id,createIsland('haven','Concurrent A updated'));if(repeat.siteId!==first.siteId)throw new Error('Repeated placement moved an island');
+    let rejected=false;try{await localRepository.saveDraft('sample-lantern',createIsland());}catch{rejected=true;}if(!rejected)throw new Error('Sample was editable');
+  });
+
+  await page.setViewportSize({width:390,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+  assert.equal(await page.getByRole('button',{name:'Create an island',exact:true}).isVisible(),true);
+  await page.getByRole('button',{name:'Locate The light we leave',exact:true}).click();
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:195,y:422,id:0}]});await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  await page.getByRole('dialog',{name:'Island information',exact:true}).waitFor();
+  const touchButton=await page.getByRole('button',{name:'Visit this island',exact:true}).boundingBox();
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:touchButton.x+touchButton.width/2,y:touchButton.y+touchButton.height/2,id:0}]});await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  await editorReady();assert.equal(await page.getByRole('button',{name:'Orbit camera',exact:true}).isVisible(),true);
+  assert.equal(await page.getByRole('region',{name:'Island editor'}).count(),0);
+
+  const legacy={...await draft(id),name:'A legacy island kept safe'};
+  const migrationContext=await browser.newContext({viewport:{width:1200,height:800}});
+  await migrationContext.addInitScript(document=>{localStorage.setItem('ocenia.island.v1',JSON.stringify(document));},legacy);
+  const migrationPage=await migrationContext.newPage();migrationPage.on('pageerror',error=>errors.push(error.message));
+  await migrationPage.goto(url);await migrationPage.waitForSelector('[data-testid="ocean-host"][data-ready="true"]');
+  const migrated=await migrationPage.evaluate(async()=>{const {localRepository}=await import('/src/services/localRepository.ts');return {entries:await localRepository.list(),document:await localRepository.read('legacy-prototype','draft'),legacy:JSON.parse(localStorage.getItem('ocenia.island.v1'))};});
+  assert.deepEqual(migrated.document,legacy);assert.deepEqual(migrated.legacy,legacy,'the original prototype save is preserved');assert.ok(migrated.entries.find(entry=>entry.id==='legacy-prototype').siteId);
+  await migrationPage.reload();await migrationPage.waitForSelector('[data-testid="ocean-host"][data-ready="true"]');
+  assert.equal(await migrationPage.evaluate(async()=>{const {localRepository}=await import('/src/services/localRepository.ts');return (await localRepository.list()).filter(entry=>entry.id==='legacy-prototype').length;}),1,'migration is idempotent');await migrationContext.close();
+  assert.deepEqual(errors,[],'no browser runtime/shader errors');
+  console.log('PASS: ocean boot/streaming, actual hover/click and touch visits, scenery isolation, IndexedDB drafts/reload/recovery, editor tools/history/pinch, nearby local placement, immutable visit snapshots, stable update addresses, multiple drafts, backups, restored ocean camera, concurrent allocation, sample edit protection, legacy migration, and mobile DOM. No visual checks or screenshots.');
+}catch(error){console.error('Browser errors:',errors);console.error('Current route:',page.url());console.error('Dialogs:',await page.getByRole('dialog').allTextContents());throw error;}finally{await browser.close();}

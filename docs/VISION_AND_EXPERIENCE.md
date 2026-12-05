@@ -1,5 +1,7 @@
 # Vision and experience
 
+Latest world-flow update: players do not choose/claim a location. Ocean silhouettes are procedural scenery unless bound to a real eligible published island; only those real destinations are interactive and show title/author on hover. A separate Create Island action starts the local name/template/editor flow. Addresses are randomly assigned by the backend and then permanent, recommended at publication. Random arrival may be in dense or sparse regions. This supersedes the older free-slot entry descriptions below; local-only drafting and account-at-Done/Publish remain unchanged.
+
 ## User's central idea
 
 An ocean of personal places on the internet. People create an island, decorate or paint it, and leave a message, memory, poem, or story. Others discover and visit it and can leave messages in return.

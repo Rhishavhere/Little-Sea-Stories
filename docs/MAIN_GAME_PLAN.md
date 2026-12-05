@@ -1,10 +1,14 @@
 # Main game: architecture and beta plan
 
+Implementation update: the game's official name is **Little Sea Stories**. The local scene/draft/ocean loop is implemented; see `LOCAL_SEA_MILESTONE.md`. By explicit user instruction, this test build places completed local creations in nearby automatic slots without accounts, solely to exercise exploration on one device. The future online publication/account rules below remain planned; local placement is not a public upload.
+
 ## Status and authority
 
 The user has accepted the terrain/editor prototype as beautiful and functional and requested planning for the full game, including prerequisites, multiple islands, persistence, beta capacity/counts, and manual asset creation. Preserve the accepted look and controls. This plan does not authorize purchasing services, creating cloud resources, or publishing.
 
-Existing product decisions remain in `DECISIONS.md`. The technical choices below are the agent's planning selections under the user's request to decide the foundations. Beta size, budget, and account-flow preferences were asked asynchronously and remain pending until answered. Proposed defaults are not answers.
+Existing product decisions remain in `DECISIONS.md`. The user selected a very small invited beta, free tiers on Vercel and Supabase, and no account requirement until finishing/publishing. Before that point, all authored island content is local and resumable. The current procedural models remain; custom assets and their pipeline are explicitly deferred. Other technical choices below are planning selections under the user's request to decide the foundations.
+
+Latest world change: no player-selected claims or reservations. The server randomly assigns permanent addresses to published creations. Empty procedural islands are scenery, not clickable build sites. Only eligible published player islands show hover title/author and open on click. Spawns can be in dense or sparse regions; see `DISCOVERY_AND_COORDINATES.md` for active-world allocation recommendations.
 
 ## Foundation choices
 
@@ -21,8 +25,8 @@ Existing product decisions remain in `DECISIONS.md`. The technical choices below
 | Backend | Supabase: PostgreSQL, Auth, narrowly scoped database functions/Edge Functions | Managed persistence and identity with transactional claims and database-enforced access. |
 | Validation | Shared versioned schemas, with server-side enforcement | Browser validation helps UX; backend validation is authoritative. Pick Zod for application request/document parsing when implementing the shared contracts. |
 | Media storage | Supabase Storage for generated thumbnails; versioned static assets with frontend | Terrain begins as database snapshots. No arbitrary user media uploads in the first beta. |
-| Hosting | Cloudflare Pages recommended for the static frontend | Serves the Vite build/CDN assets; provider setup and budget still need user confirmation. |
-| Assets | Blender source files → GLB exports → Three.js asset catalogue | Hand-authored models can replace procedural models without changing saved object identities. |
+| Hosting | Vercel free tier, selected by user | Serves the Vite frontend; no paid upgrades authorized. Review Hobby eligibility before any commercial launch. |
+| Assets | Keep current procedural models | User explicitly deferred custom asset production, GLB loading, catalogue, and preview tooling. |
 | Audio | Native Web Audio initially | Preserve separate ambience/music controls; add a library only for an actual unmet need. |
 | Verification | Existing Node domain tests + Playwright behavior checks + CI build | Add database permission/transaction tests and controlled load testing as backend arrives. |
 
@@ -30,7 +34,7 @@ Keep the current pinned working versions until an upgrade is justified. New libr
 
 ## Product slice for beta
 
-Recommended first beta: public exploration and publishing, one owned island per creator identity, account linking/recovery, a main note and five story points, owner-controlled island guestbook, stable regional addresses, and core statistics/reporting. A shared persistent world is sufficient; other visitors' live boats need not be synchronized.
+Selected first beta: very small invited testing, free exploration and local building, account creation/sign-in at Done/Publish, server-backed owned/published islands, a main note and five story points, owner-controlled island guestbook, stable regional addresses, and core statistics/reporting. A one-server-island-per-account beta limit remains a scope recommendation. A shared persistent world is sufficient; other visitors' live boats need not be synchronized.
 
 Keep public/private-draft separation from the first schema. Multi-island account entitlements, invitation-only visits, fully featured private islands, payments, expanded story allowances, and complex live multiplayer are later features unless the user enlarges beta scope. The data model must support multiple islands per owner even if beta limits each owner to one.
 
@@ -40,19 +44,21 @@ This narrowing is a recommendation for scope, not deletion of the broader vision
 
 One renderer/canvas with controlled ocean and island scene lifecycles. Retain the accepted island scene as the foundation. Scene transitions preserve voyage location, zoom, and region context; leaving a visit returns to the same ocean location.
 
-The ocean has fixed procedural slots generated from a world seed and a pinned geography version. A noise field determines dense neighborhoods and sparse travel waters. Use stable candidate identifiers and cross-chunk spacing checks; generation must not depend on chunk load order. Free sites are generated on demand, not pre-inserted as infinite database rows.
+The ocean has fixed procedural sites generated from a world seed and a pinned geography version. A noise field determines dense neighborhoods and sparse travel waters. Use stable candidate identifiers and cross-chunk spacing checks; generation must not depend on chunk load order. Empty sites are scenery generated on demand, not pre-inserted as infinite database rows or offered as claimable destinations. The server assigns eligible sites to published creations.
 
 Technical streaming chunks and player-facing regions are different concepts. A region needs a stable ID, arrival location, boundary/membership rule, and display name. Do not recompute region identity from current occupancy or a newly tuned noise threshold. Ship and test a deterministic region scheme before creators receive permanent addresses.
 
-Only nearby chunks and lightweight slot summaries are rendered. Ocean markers may use instancing, simplified geometry, and distance-dependent labels. Full terrain, objects, and notes load only when entering an owned island. Unowned slots open the claim/name/template flow. Return navigation restores the previous map state.
+Only nearby chunks and lightweight published-island summaries are rendered. Ocean markers may use instancing and simplified geometry. Full terrain, objects, and notes load only when entering a visitable published island. Desktop hover shows its title and author; touch needs an equivalent information/visit action. Empty procedural islands are noninteractive scenery. Create Island is a separate action opening the name/template/local editor, without a geographic choice. Return navigation restores the previous map state.
 
-Region APIs return a bounded set of claimed summaries and a summary revision, not every user's full island. The client combines these with deterministic free slots. The server validates the world/version/slot when claiming. An unavailable server must not cause an unknown slot to be advertised as definitely free.
+Region APIs return a bounded set of eligible published summaries and a summary revision, not every user's full island. The client combines these with deterministic scenery. The server validates world/version/site during automatic address allocation. If summaries cannot load, show a loading/error state; do not advertise unknown scenery as a creator's real island.
 
 Friend links identify the stable island and region. Navigation arrives in the region and guides a local voyage to the destination. The direct island ID is the canonical identity; region/name changes need redirects or an enduring alias. Owner-private data must never leak through marker summaries, previews, or social metadata.
 
 Ocean control recommendation for beta: drag/pan the chart, choose a destination, and let a small boat make a short local approach, with sparse crossings available for deliberate exploration. Exact manual boat controls and crossing durations still need a focused interaction test; topology and address semantics do not depend on choosing them now.
 
 ## Code boundaries
+
+This is a target separation of responsibilities, not a requirement to create every folder now. Asset/source directories below are future placeholders; the user explicitly deferred their implementation.
 
 ```text
 src/
@@ -61,7 +67,7 @@ src/
     ocean/             chunk stream, region arrivals, navigation UI
     island/            visiting, stories, guestbook
     editor/            tools, commands, draft/publish UI
-    account/           guest identity, linking, recovery
+    account/           Done/Publish sign-up/sign-in, handoff, recovery
     moderation/        owner controls and authorized moderation UI
   engine/              renderer lifecycle, scene transitions, camera/input
   domain/              island documents, commands, codecs, deterministic geography
@@ -86,14 +92,14 @@ Use relational metadata with versioned island snapshots. Do not create a databas
 | --- | --- |
 | `profiles` | Non-sensitive display name and account preferences; separate from authentication records. |
 | `worlds` / `regions` | Pinned geography version/seed, stable region identity and arrivals. |
-| `islands` | Stable island ID, owner ID, unique slot claim, region, visibility, moderation status, published/draft revision references. |
+| `islands` | Stable island ID, owner ID, unique automatically allocated site/address, region, visibility, moderation status, published/draft revision references. |
 | `island_drafts` | Owner-only latest editable snapshot and revision. |
 | `island_publications` | Public published snapshot/revision and public metadata. Retention is bounded. |
 | `guestbook_entries` | Paginated text replies, author identity, owner visibility controls, moderation state. |
 | `reports` / moderation audit | Reports and authorized hide/restore decisions. |
 | `daily_metrics` | Aggregated counts; raw events retained only as necessary. |
 
-Use a unique constraint on `(world_id, slot_id)` and a transaction for claiming. Repeated requests carry an idempotency key. The server checks quotas and slot validity; a conflict returns a helpful result without discarding the creator's work. Opening a free site does not silently acquire it.
+Use a unique constraint on `(world_id, slot_id)` and a transaction for automatic address allocation, recommended at first publication. The server chooses a random eligible unassigned site within the current active allocation footprint; it validates geography and quotas. Concurrent allocation collisions retry internally. Repeated requests carry an idempotency key so a retry does not create another island/address. Opening scenery or starting a local draft creates no server claim. Once assigned, the address remains stable across sessions and edits. The earlier provisional local-slot selection and nearby-conflict dialog are superseded.
 
 The owner ID comes from the authenticated session. IDs supplied by the browser never authorize ownership. RLS restricts owner drafts and management operations; public reads expose only eligible publications. Privileged keys remain on the server. The small schema should be tested as at least two distinct creators plus an unauthenticated visitor.
 
@@ -107,15 +113,23 @@ For the small beta, snapshots can start as bounded JSONB documents. Add a terrai
 
 ## Identity, recovery, and access
 
-Recommended guest-first flow, pending the user's answer: browsing does not create an auth user; claiming creates an anonymous authenticated identity. Link verified email credentials to recover ownership or use it on another device. Supabase supports anonymous identities and linking, but a guest session alone is lost when its local session is lost. One identity is not proof of one human.
+User-selected flow: **explore → Create Island → choose template/build/autosave locally → Done/Publish → create account or sign in → validate/upload → automatically assign an address when publishing → confirm success**. Do not create anonymous Supabase accounts or upload authored content merely to start editing. Players do not select or claim world sites.
+
+Use IndexedDB for resumable local documents containing island content and a stable local draft ID; no chosen world address is required. Preserve ocean navigation context separately. Existing browser-local saves must migrate without deletion. Local draft recovery is limited to that browser/origin unless the user exports a backup. Account creation is needed for server ownership and cross-device recovery.
+
+Before leaving the editor for authentication, flush the local draft and store the intended return action. Canceling sign-up or returning from email verification must resume the draft without losing work. If the email is already registered, offer sign-in and retain the same draft.
+
+The authenticated server validates the document, establishes owner identity, and acknowledges the stored revision. Publication automatically allocates a permanent address if none exists. Keep the local copy until success, then mark it synchronized rather than immediately deleting the only local backup. Authentication success alone is not upload success. Use the local draft ID as an idempotency input so retries do not create duplicate islands.
+
+Publication stays a separate explicit state: choosing Publish should complete the handoff and publish when validation succeeds. Recommended Done behavior is to save to the account as an unpublished draft rather than making it public unexpectedly; exact button copy is still to finalize. Account creation/sign-in without an explicit Done/Publish action does not imply permission to bulk-upload every local draft.
 
 Provide a clear recovery prompt at a meaningful moment without blocking exploration. A JSON design export is not an ownership-transfer credential. Multiple-island quotas and future paid entitlements must be enforced server-side, not inferred from local browser storage.
 
-Anonymous creation needs server rate limits and bot protection. Invitation-only beta access, if selected, must be enforced server-side for claiming/writing, not just by hiding a button. Use no arbitrary HTML, scripts, external embeds, or image uploads in user content for the first beta.
+Account creation, authenticated handoff, publishing, and commenting need server rate limits and bot protection. Invited-beta access must be enforced server-side for cloud writes, not just by hiding a button. Local building does not grant invite authorization. Use no arbitrary HTML, scripts, external embeds, or image uploads in user content for the first beta.
 
 ## Beta size, counts, and costs
 
-Pending recommendation: 100–300 invited testers, 25–50 simultaneous active visitors, and 300 authored islands as an initial capacity test. These are test targets, not a guarantee provided by a framework or hosting plan. Expand in waves after measuring.
+User selected very basic invited testing. Start with a handful of testers, then expand in waves. The earlier 100–300 testers / 25–50 simultaneous visitors figures are later planning/load-test scenarios, not a required first-wave size, an accepted numeric commitment, or a guarantee provided by a framework/hosting plan. No paid upgrades are authorized.
 
 Measure visitors, creators, islands, and concurrency separately. Suggested basic public counter is the number of public published islands; developer metrics also show creator identities, daily active sessions, publish/save failures, and load latency. These do not establish a verified human count. An optional “sailing now” counter needs expiring session heartbeats and must be labeled approximate, not inferred from total auth accounts. It is not necessary to synchronize boats.
 
@@ -127,10 +141,11 @@ For an invited beta, free tiers can be evaluated with explicit caps and an off-s
 
 ## Minimum release gates
 
-- Claims cannot collide; quotas hold during concurrent requests.
+- Automatic address assignments cannot collide or change on retry; quotas hold during concurrent requests. Empty scenery never opens an editor or exposes a claim interaction.
 - One creator cannot read another's draft or edit another's island; unpublished/restricted content is absent from public summaries and metadata.
-- Claim → build → save → publish → second-browser visit → guestbook reply → owner review works through real services.
-- Account linking preserves the island owner ID, with an actual recovery test on another browser.
+- Create Island → build → reload/resume → Done/Publish → account creation/sign-in → upload/address acknowledgement → second-browser visit → guestbook reply → owner review works through real services.
+- Cancelled/failed sign-up or upload never loses the local draft. Email-verification return restores the action. Duplicate handoff requests are idempotent, and allocator collisions retry without affecting the authored creation.
+- Account ownership survives sign-in on another browser; a local JSON file alone cannot claim another account's island.
 - Local drafts survive network failure; stale saves cannot overwrite newer work silently.
 - Back/forward, region links, direct links, arrival, and returning from an island preserve navigation state.
 - Report/hide/delete flows exist for owner and moderator; privileged access is auditable. Do not open public text submission before this is usable.
@@ -141,17 +156,17 @@ For an invited beta, free tiers can be evaluated with explicit caps and an off-s
 
 ## Build order and exit criteria
 
-1. **Preserve and structure.** Keep a working prototype checkpoint; split renderer, editor commands, UI, repositories, and style tokens. Add asset manifest/GLB loading and a small asset preview scene so manual art has a stable contract. Exit: the same existing saves and controls still work, plus one custom GLB can replace a prototype asset.
-2. **Build the local ocean.** Deterministic slot generation, chunk loading, stable regions/addresses, summaries, owned/free selection, region arrivals, and island/ocean transitions. Use explicitly labeled local sample islands. Exit: two neighborhoods and a sparse crossing work, slot positions survive reload, and a visit returns to the same map state.
-3. **Connect one online loop.** Schema/migrations, identity, atomic claim, local drafts and remote saves, publication, direct regional link, second-browser read. Exit: two independent testers can create/visit without sharing storage or violating ownership.
-4. **Complete beta interaction.** Recovery/account linking, guestbook, reports/owner controls, counters, share metadata, initial hand-authored catalogue. Exit: the intended player loop and moderation workflow are complete.
+1. **Preserve and structure.** Keep a working prototype checkpoint; split renderer, editor commands, UI, repositories, and style tokens. Add resumable IndexedDB drafts and migrate the prototype save. Keep current procedural assets; no asset-pipeline work. Exit: existing saves/controls still work and multiple local drafts can be resumed without an account.
+2. **Build the local ocean.** Deterministic procedural scenery, chunk loading, stable regions/addresses, dense/sparse arrival choices, interactive published summaries with hover/tap identity, separate Create Island entry, and island/ocean transitions. Use explicitly labeled local sample islands. Exit: two neighborhoods and a sparse crossing work, scenery stays noninteractive, positions survive reload, and a visit returns to the same map state.
+3. **Connect one online loop.** Schema/migrations, account creation/sign-in at Done/Publish, idempotent upload and automatic permanent address allocation, publication, direct regional link, second-browser read. Exit: two independent testers can create/visit without sharing storage or violating ownership; interrupted handoff and concurrent allocations preserve work.
+4. **Complete beta interaction.** Account recovery, guestbook, reports/owner controls, counters, share metadata. Keep existing models. Exit: the intended player loop and moderation workflow are complete.
 5. **Harden and invite.** Device profiling, bounded caching/retention, backup restore, staging load test, quotas and error monitoring. Invite a small wave before expanding toward the agreed beta capacity.
 
-Do not rebuild the accepted prototype in another framework. The first implementation task after planning is structural foundations and the asset pipeline, followed by the two-neighborhood ocean slice.
+Do not rebuild the accepted prototype in another framework. The next implementation tasks are structural foundations and resumable local drafts, followed by the two-neighborhood ocean slice. Custom models, GLB tooling, catalogue, and asset preview gallery are deferred until the user asks for them.
 
-## Pending user inputs
+## Remaining design details
 
-Beta admission/size, monthly budget ceiling, and guest-first versus email-before-claim were asked asynchronously. Other product details that need a focused design pass before their milestone: ocean boat/pan controls and travel timing, region dimensions/arrival rules, exact text and asset budgets, whether unclaimed sites are all claimable, guestbook scope, and final beta visibility/multi-island features. These do not block organizing the code or building a GLB test pipeline.
+Admission/budget/account timing are answered: very small invited beta, free Vercel/Supabase, and local-only building before account-based handoff. Address assignment is automatic, with no player-selected location. Before their milestones, resolve ocean travel controls/timing, region dimensions/arrivals, random-spawn/allocation footprint and density weighting, touch equivalents to hover, subtle visitable-marker cues, exact text/render budgets, guestbook scope, Done versus Publish wording, and final beta visibility/multi-island features. None requires asset-pipeline work now.
 
 ## Checked primary references
 
@@ -160,7 +175,7 @@ Provider/library documentation checked during planning; recheck commercial terms
 - [Supabase anonymous identity and linking](https://supabase.com/docs/guides/auth/auth-anonymous)
 - [Supabase row-level security](https://supabase.com/docs/guides/database/postgres/row-level-security)
 - [Supabase backups and Storage distinction](https://supabase.com/docs/guides/platform/backups)
-- [Cloudflare Pages limits](https://developers.cloudflare.com/pages/platform/limits/)
+- [Vercel Hobby plan eligibility and limits](https://vercel.com/docs/plans/hobby)
 - [TanStack Query defaults](https://tanstack.com/query/latest/docs/framework/react/guides/important-defaults)
 - [Zustand introduction](https://zustand.docs.pmnd.rs/learn/getting-started/introduction)
 - [Three.js GLTFLoader](https://threejs.org/docs/pages/GLTFLoader.html)

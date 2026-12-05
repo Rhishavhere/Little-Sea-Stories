@@ -1,6 +1,6 @@
 {
-  "name": "codename-ocenia",
-  "version": "0.1.0",
+  "name": "little-sea-stories",
+  "version": "0.2.0",
   "private": true,
   "description": "A peaceful browser ocean of personal islands.",
   "license": "UNLICENSED",
@@ -12,7 +12,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host 127.0.0.1",
     "typecheck": "tsc --noEmit",
-    "test": "node --experimental-strip-types --test tests/island.test.mjs tests/camera.test.mjs",
+    "test": "node --experimental-strip-types --test tests/island.test.mjs tests/camera.test.mjs tests/ocean.test.mjs",
     "check:browser": "node scripts/check-browser.mjs"
   },
   "dependencies": {

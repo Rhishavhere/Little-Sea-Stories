@@ -1,5 +1,7 @@
 # Manually creating Ocenia's assets
 
+Status: future reference only. The user explicitly deferred custom assets, GLB loading/catalogue, and preview-pipeline work. Current procedural models are approved for continued main-game development; this workflow is not a prerequisite.
+
 ## The pipeline
 
 Use **Blender for editable 3D source**, export **GLB** files for the game, and register them in an asset catalogue. Our approved camera can orbit, so visible objects should have real volume rather than rely on one flat picture. Existing code-made objects remain fallbacks while custom models are added.
