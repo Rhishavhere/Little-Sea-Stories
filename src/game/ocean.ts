@@ -1,7 +1,9 @@
-import { SCENERY_SPACING } from './oceanSettings.ts';
+import { PREVIEW_HEIGHT_RATIO, SCENERY_SPACING } from './oceanSettings.ts';
 
 export const WORLD_VERSION = 1;
 export const WORLD_SEED = 0x5ea2026;
+// Allocation policy, pinned independently of visual density. Existing bindings stay valid.
+export const RESERVED_SCENERY_FRACTION = 0.25;
 export const CELL_SIZE = 30;
 export const CHUNK_CELLS = 4;
 export const CHUNK_SIZE = CELL_SIZE * CHUNK_CELLS;
@@ -72,13 +74,18 @@ export function sitesInChunk(chunkX: number, chunkZ: number): Site[] {
   return sites;
 }
 
+/** Permanent nature islands: still generated/rendered, excluded from all new placements. */
+export function isReservedScenerySite(site: Site): boolean {
+  return randomAt(site.cellX,site.cellZ,2707)<RESERVED_SCENERY_FRACTION;
+}
+
 /** Local-test allocator: no player-selected claim; candidates stay near the creation origin. */
 export function allocateNearby(taken: ReadonlySet<string>, localId: string, origin = HOME): Site {
   const cx = Math.floor(origin.x / CELL_SIZE), cz = Math.floor(origin.z / CELL_SIZE);
   const candidates: Site[] = [];
   for (let z = cz - 8; z <= cz + 8; z++) for (let x = cx - 8; x <= cx + 8; x++) {
     const site = siteAt(x, z);
-    if (site && !taken.has(site.id)) candidates.push(site);
+    if (site && !isReservedScenerySite(site) && !taken.has(site.id)) candidates.push(site);
   }
   candidates.sort((a, b) => Math.hypot(a.x - origin.x, a.z - origin.z) - Math.hypot(b.x - origin.x, b.z - origin.z) || a.id.localeCompare(b.id));
   if (!candidates.length) throw new Error('This nearby sea is full. Explore a little farther and try again. Your island is still saved.');
@@ -110,11 +117,14 @@ export function showScenery(site: Site): boolean {
 export function previewHeight(site: Site, x: number, z: number): number {
   const rotation=site.seed*Math.PI*2,cos=Math.cos(rotation),sin=Math.sin(rotation);
   const dx=x-site.x,dz=z-site.z;
-  const px=(dx*cos+dz*sin)/(1.02+site.seed*.1),pz=(-dx*sin+dz*cos)/(.72+site.seed*.13);
+  // Coastline variation rotates, but never a pre-flattened ellipse: the shared camera
+  // supplies all foreshortening, keeping the apparent inclination consistent.
+  const px=dx*cos+dz*sin,pz=-dx*sin+dz*cos;
   const angle=Math.atan2(pz,px),distance=Math.hypot(px,pz)/site.radius;
   const notch=Math.exp(-Math.pow(Math.atan2(Math.sin(angle-site.seed*5),Math.cos(angle-site.seed*5)),2)*5);
   const coast=1+.13*Math.sin(angle*3+site.seed*15)+.07*Math.sin(angle*5-site.seed*11)-.22*notch;
-  return Math.max(-.5,Math.min(1.4,(coast-distance)*3.4))+.035*Math.sin(px*.8+site.seed*9)*Math.sin(pz*.7);
+  const heightScale=site.radius*PREVIEW_HEIGHT_RATIO/1.4;
+  return Math.max(-.5,Math.min(1.4*heightScale,(coast-distance)*3.4*heightScale))+.035*Math.sin(px*.8+site.seed*9)*Math.sin(pz*.7)*heightScale;
 }
 
 export function neighborhoodArrival(site: Site): OceanView {

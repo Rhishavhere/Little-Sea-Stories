@@ -8,7 +8,7 @@ The feature branch is `feature/local-ocean-loop`. The host sandbox cannot write 
 
 ## Playable loop
 
-The app opens on the ocean near a randomly chosen placed island, avoiding the previous arrival when multiple destinations exist. It contains deterministic procedural previews, two sample neighborhoods, three explicitly labeled sample stories, and any islands this browser has placed. Scenery is not clickable. Real sample/local destinations have a small flag/ring, show identity on desktop hover, and open the actual island on click. Touch uses a tap information card and Visit action. The persistent story-list sidebar has been removed. Search provides named, keyboard-accessible destination actions.
+The app opens on the ocean near a randomly chosen placed island, avoiding the previous arrival when multiple destinations exist. It contains deterministic procedural previews, two sample neighborhoods, three explicitly labeled sample stories, and any islands this browser has placed. Scenery is not clickable. Real sample/local destinations have a little front-shore dock and flag, show identity on desktop hover, and open the actual island on click. Only a search-selected destination has a highlight ring. Fresh arrivals, shuffle travel, and local placements do not auto-highlight; clearing the target removes its ring. Touch uses a tap information card and Visit action. The persistent story-list sidebar has been removed. Search provides named, keyboard-accessible destination actions.
 
 The closer orthographic framing keeps the view local. Deterministic minimum-spacing thinning applies only to empty scenery: it does not delete addressable sites or hide placed islands. Actual content is never concealed to enforce a strict screen count. Spacing was reduced from 55 to 38 after user feedback that discoveries felt too far apart. See OCEAN_TUNING.md for manual controls.
 
@@ -23,6 +23,8 @@ Create Island is independent of the scenery. It creates a local draft and opens 
 Visits are read-only, including keyboard shortcuts and import/template controls. Local owners can explicitly switch to editing; sample islands cannot be edited. Each active view owns one renderer that is disposed before the next scene is created. Returning restores the ocean camera and zoom.
 
 ## World generation
+
+The latest ocean art/audio layer is documented in OCEAN_ATMOSPHERE.md: modular tropical water shader, reef/seabed illusions, gulls/fish, curved foam history, richer island dressing, and opt-in synthesized surf/gull/rowing/tap sounds. These systems preserve the geography and local persistence below. Manual spacing is currently 15, boat speed 10, scale .7, and lookahead 12, as tuned by the user.
 
 - Pinned world seed and generation version in `src/game/ocean.ts`.
 - Smooth seeded value-noise density creates organic dense/sparse areas.

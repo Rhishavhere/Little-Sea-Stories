@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { isReservedScenerySite } from '../src/game/ocean.ts';
 import { SCENERY_SPACING } from '../src/game/oceanSettings.ts';
 import { crossesBounds, easeBoatHeading, insideBounds, islandBounds, sailStep, waterPosition } from '../src/game/oceanNavigation.ts';
 import { addressFor, allocateNearby, CELL_SIZE, CHUNK_CELLS, chooseArrival, densityAt, findDestination, guideAt, HOME, neighborhoodArrival, previewHeight, regionAt, showScenery, siteAt, siteFromId, sitesInChunk } from '../src/game/ocean.ts';
@@ -71,13 +72,24 @@ test('local-test placement assigns nearby unique sites and stable addresses',()=
   const used=new Set();
   for(let i=0;i<18;i++){
     const id=`local-${i}`,site=allocateNearby(used,id,HOME);
-    assert.ok(!used.has(site.id));assert.deepEqual(allocateNearby(used,id,HOME),site);
+    assert.ok(!used.has(site.id));assert.equal(isReservedScenerySite(site),false);assert.deepEqual(allocateNearby(used,id,HOME),site);
     assert.ok(Math.hypot(site.x-HOME.x,site.z-HOME.z)<CELL_SIZE*5);
     assert.ok(addressFor(site.id).includes(`${site.cellX}, ${site.cellZ}`));used.add(site.id);
   }
   assert.equal(siteFromId('v2:0:0'),null);
   assert.equal(siteFromId('v1:1.5:0'),null);
   assert.equal(siteFromId('v1:1000001:0'),null);
+});
+
+test('permanent scenery stays in the geography but is never used to fill exhausted neighborhoods',()=>{
+  const sites=[];const cx=Math.floor(HOME.x/CELL_SIZE),cz=Math.floor(HOME.z/CELL_SIZE);
+  for(let z=cz-8;z<=cz+8;z++)for(let x=cx-8;x<=cx+8;x++){const site=siteAt(x,z);if(site)sites.push(site);}
+  const reserved=sites.filter(isReservedScenerySite),available=sites.filter(site=>!isReservedScenerySite(site));
+  assert.ok(reserved.length>0&&available.length>0,'neighborhoods mix permanent scenery with assignable islands');
+  for(const site of reserved)assert.deepEqual(siteFromId(site.id),site,'reserved islands retain their coordinates and shape');
+  assert.deepEqual(sites.toReversed().filter(isReservedScenerySite).map(site=>site.id).sort(),reserved.map(site=>site.id).sort(),'reservation never depends on loading order');
+  const allAvailableTaken=new Set(available.map(site=>site.id));
+  assert.throws(()=>allocateNearby(allAvailableTaken,'another-island',HOME),/nearby sea is full/,'allocation must not consume reserved scenery as overflow');
 });
 
 test('sailing is normalized and frame-rate independent in open water',()=>{

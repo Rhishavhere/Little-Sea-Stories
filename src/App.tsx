@@ -36,7 +36,7 @@ export default function App(){
           let previous:string|null=null;try{previous=sessionStorage.getItem('little-sea-stories.last-arrival');}catch{/* Arrival does not depend on session storage. */}
           const random=crypto.getRandomValues(new Uint32Array(1))[0]/4294967296;
           const arrival=chooseArrival(destinations,previous,random),site=arrival?siteFromId(arrival.siteId):null;
-          if(arrival&&site){view.current=neighborhoodArrival(site);destinationId.current=arrival.id;try{sessionStorage.setItem('little-sea-stories.last-arrival',arrival.id);}catch{/* Optional freshness memory. */}}
+          if(arrival&&site){view.current=neighborhoodArrival(site);try{sessionStorage.setItem('little-sea-stories.last-arrival',arrival.id);}catch{/* Optional freshness memory. */}}
         }else if(savedView)view.current=savedView;
         setInitialized(true);
       }
@@ -77,7 +77,7 @@ export default function App(){
   const save=useCallback(async(document:Island)=>{await localRepository.saveDraft(activeId,document);await refresh();},[activeId,refresh]);
   const stage=useCallback((document:Island)=>localRepository.stageDraft(activeId,document),[activeId]);
   const place=useCallback(async(document:Island)=>{
-    const entry=await localRepository.placeInSea(activeId,document);await refresh();const site=siteFromId(entry.siteId!);if(site)view.current=neighborhoodArrival(site);destinationId.current=entry.id;setMessage(`Your island is nearby: ${addressFor(entry.siteId!)}. Saved in this local sea only.`);navigate('ocean');
+    const entry=await localRepository.placeInSea(activeId,document);await refresh();const site=siteFromId(entry.siteId!);if(site)view.current=neighborhoodArrival(site);destinationId.current=null;setMessage(`Your island is nearby: ${addressFor(entry.siteId!)}. Saved in this local sea only.`);navigate('ocean');
   },[activeId,refresh]);
   const back=useCallback(()=>{void refresh();navigate('ocean');},[refresh]);
 

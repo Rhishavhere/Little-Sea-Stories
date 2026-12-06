@@ -86,4 +86,28 @@ This log distinguishes user direction from unapproved proposals. It summarizes t
 - User requested smooth heading changes for WASD/arrows and island detours, superseding instant yaw. Shortest-arc exponential easing is frame-rate independent; BOAT_TURN_RESPONSE controls its softness. Safe routing remains unchanged and reduced-motion preference keeps instant yaw.
 - Preserve the user's manually tuned settings: scenery spacing 15, boat speed 10, scale .7, and steering lookahead 12. Git commits/pushes remain manual per their latest preference.
 
+## Vibrant ocean art and sound
+
+- User explicitly requested following the inspiration folder. Inspected inspos/ocean1.jpg for tropical color blends, underwater detail, glazes, glints, and the trailing boat wake. Reference is not used as a distributed asset.
+- Implemented layered procedural water, reef/seabed illusions, fish schools, visible gull flights, route-following foam, and richer preview vegetation/shore rocks. Preserve all permanent addresses, actual island documents, and the user's manual navigation tuning.
+- User requested surf, flying gulls, rowing, and click/island sounds. Implemented original Web Audio synthesis with explicit enable, mute, and volume. These are synthesized approximations; natural field recordings remain a future option, not an asset dependency.
+- Keep no bobbing/paddling hull animation, smooth yaw, and keyboard/hold controls. Reduced-motion mode suppresses animated wake/environment detail. User owns visual and listening review; no generated screenshots.
+
+## Ocean controls and consistent previews
+
+- User requested fish/seagull on/off, saturation, and wave-math controls in oceanSettings.ts. These now cover wildlife, water palette/saturation, shading waves, shoreline movement, caustics/glaze/reefs, boat ripples, and foam history.
+- User requested gulls always start offscreen, appear less often, and remain stable when zooming. Flights now project a start beyond the viewport at bird altitude, cache a world-space trajectory/speed, use a two-bird limit and 24–42 second spawn gaps, and retire offscreen. Zoom/resize never recomputes active flight positions. Neighborhood jumps reset flights.
+- User observed inconsistent preview camera angles. All previews already shared one camera; the art had added random elliptical flattening and inconsistent relative relief. Removed that extra flattening and introduced one shared height/radius ratio, retaining organic coastlines. Water shading/collision use the updated shape; addresses and authored island designs remain unchanged.
+
+## Dock and flag island identity
+
+- User replaced default owned-island highlights with a little dock and flag. Every real visitable sample/local island receives a small front-shore dock and flag; empty scenery receives neither.
+- Highlight rings are reserved for the current search-selected destination. Fresh arrivals, shuffle travel, and local placement no longer create automatic highlights. Compass/jump search and clearing the target retain their expected behavior. Clicking the dock also selects its island.
+
+## Permanent nature islands
+
+- User requested some islands always remain free/locked scenery rather than every site eventually having an owner. Implemented a pinned deterministic reserve of approximately 25% of generated sites; new placement never assigns those sites, even as an overflow fallback.
+- Reserved islands remain ordinary noninteractive scenery with no dock/flag or ownership UI. They are not private/password-locked player islands. Existing placed bindings are grandfathered and never removed or relocated.
+- User asked how neighborhoods are calculated. OCEAN_GEOGRAPHY.md documents the implemented nested grids and continuous noise field, distinguishing square address regions from organic-looking density clusters. Backend allocation remains future work and must enforce the same reserve.
+
 Update this log when the user chooses an option; update the context and relevant design document at the same time.

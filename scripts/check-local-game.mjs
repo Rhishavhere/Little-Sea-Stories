@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
 const browser=await chromium.launch({headless:true,channel:'msedge',args:['--enable-webgl','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
-const context=await browser.newContext({viewport:{width:1440,height:900}});
+const context=await browser.newContext({viewport:{width:1440,height:900},hasTouch:true});
+await context.addInitScript(()=>{const Original=window.AudioContext;window.__oceanAudioContexts=[];window.AudioContext=class extends Original{constructor(...args){super(...args);window.__oceanAudioContexts.push(this);}};});
 const page=await context.newPage();
 const errors=[];
 page.on('pageerror',error=>errors.push(error.message));
@@ -47,8 +48,10 @@ try{
   assert.equal(await page.locator('[data-testid="ocean-host"]').getAttribute('data-boat-present'),'true');
   assert.ok(Number(await page.locator('[data-testid="ocean-host"]').getAttribute('data-visible-islands'))<=6,'arrival is framed locally rather than showing a sea of tiny islands');
   assert.equal(await page.getByRole('complementary',{name:'Explore the sea'}).count(),0,'left story list is removed');
-  const firstArrival=await page.locator('[data-testid="ocean-host"]').getAttribute('data-destination-id');assert.ok(records.some(entry=>entry.id===firstArrival&&entry.siteId&&entry.publishedName));
-  await page.reload();await oceanReady();const nextArrival=await page.locator('[data-testid="ocean-host"]').getAttribute('data-destination-id');assert.notEqual(nextArrival,firstArrival,'new entry starts near a different published destination');
+  const firstArrival=await page.evaluate(()=>sessionStorage.getItem('little-sea-stories.last-arrival'));assert.ok(records.some(entry=>entry.id===firstArrival&&entry.siteId&&entry.publishedName));
+  assert.equal(await page.locator('[data-testid="ocean-host"]').getAttribute('data-search-highlight-count'),'0','owned islands do not get default highlight rings');
+  assert.equal(await page.locator('[data-testid="ocean-host"]').getAttribute('data-owned-dock-count'),await page.locator('[data-testid="ocean-host"]').getAttribute('data-visitable-count'),'each loaded visitable island has a dock and flag');
+  await page.reload();await oceanReady();const nextArrival=await page.evaluate(()=>sessionStorage.getItem('little-sea-stories.last-arrival'));assert.notEqual(nextArrival,firstArrival,'new entry starts near a different published destination');
 
   await page.waitForTimeout(650);const compassOrigin=await seaView();
   const farId=nextArrival==='sample-tide'?'sample-lantern':'sample-tide';await searchIsland(farId,'compass');
@@ -56,10 +59,27 @@ try{
   await page.getByRole('status',{name:/Compass toward/}).waitFor();
   assert.equal(await page.locator('[data-testid="ocean-host"]').getAttribute('data-destination-id'),farId,'searched island is highlighted');
 
+  assert.equal(await page.evaluate(()=>window.__oceanAudioContexts.length),0,'no audio context or autoplay before explicit sound enable');
+  await page.getByRole('button',{name:'Enable ocean sound',exact:true}).click();
+  await page.locator('[data-testid="ocean-host"][data-audio-state="running"]').waitFor();
+  const volume=page.getByRole('slider',{name:'Ocean sound volume',exact:true});await volume.focus();await volume.press('ArrowLeft');
+  await page.waitForFunction(()=>localStorage.getItem('little-sea-stories.ocean-volume')==='34');
+  await page.getByRole('button',{name:'Mute ocean sound',exact:true}).click();
+  await page.locator('[data-testid="ocean-host"][data-audio-state="off"]').waitFor();
+  assert.equal(await page.evaluate(()=>window.__oceanAudioContexts[0].state),'suspended','mute suspends audio processing');
+  await page.getByRole('button',{name:'Enable ocean sound',exact:true}).click();
+  await page.locator('[data-testid="ocean-host"][data-audio-state="running"]').waitFor();
+  assert.equal(await page.evaluate(()=>window.__oceanAudioContexts.length),1,'re-enabling reuses one sound engine');
+
   // Continuous keyboard steering, no movement while typing, and release/blur safety.
   const liveBoat=()=>page.locator('[data-testid="ocean-host"]').evaluate(host=>({x:Number(host.dataset.boatX),z:Number(host.dataset.boatZ)}));
   await searchIsland('sample-lantern');
-  const startSailing=await liveBoat();await page.keyboard.down('w');await page.waitForTimeout(900);await page.keyboard.up('w');await page.waitForTimeout(100);
+  assert.equal(await page.locator('[data-testid="ocean-host"]').getAttribute('data-search-highlight-count'),'1','a searched island keeps its highlight');
+  await page.getByRole('button',{name:'Clear destination',exact:true}).click();
+  assert.equal(await page.locator('[data-testid="ocean-host"]').getAttribute('data-search-highlight-count'),'0','clearing search removes the highlight but keeps docks');
+  const startSailing=await liveBoat();await page.keyboard.down('w');await page.waitForTimeout(900);
+  assert.ok(Number(await page.locator('[data-testid="ocean-host"]').getAttribute('data-wake-points'))>3,'sailing leaves a persistent wake');
+  await page.keyboard.up('w');await page.waitForTimeout(100);
   const sailed=await liveBoat();assert.ok(Math.hypot(sailed.x-startSailing.x,sailed.z-startSailing.z)>2,'holding W continuously moves the boat');assert.ok(sailed.z<startSailing.z,'W goes toward the screen top');
   await page.waitForTimeout(250);assert.deepEqual(await liveBoat(),sailed,'releasing the key stops immediately');
   await page.getByRole('button',{name:'Search islands',exact:true}).click();const typingOrigin=await liveBoat();
@@ -81,6 +101,7 @@ try{
   await searchIsland('sample-lantern');const firstPoint=await islandPoint('sample-lantern');
   await page.mouse.move(firstPoint.x,firstPoint.y);await page.getByRole('tooltip',{name:'Island information'}).waitFor();
   await page.mouse.click(firstPoint.x,firstPoint.y);await editorReady();
+  await page.waitForTimeout(250);assert.ok(await page.evaluate(()=>window.__oceanAudioContexts.every(ctx=>ctx.state==='closed')),'leaving the ocean releases its sound engine');
   await page.getByRole('heading',{name:'The light we leave',exact:true}).waitFor();
   assert.equal(await page.getByRole('region',{name:'Island editor'}).count(),0,'visitors cannot edit');
   await page.keyboard.press('Escape');assert.equal(await page.getByRole('region',{name:'Island editor'}).count(),0,'Escape cannot unlock a sample');
@@ -186,10 +207,9 @@ try{
   const touchEnd=await liveBoat();assert.ok(Math.hypot(touchEnd.x-touchOrigin.x,touchEnd.z-touchOrigin.z)>2,'phone hold steers without dragging');
   await page.waitForTimeout(200);assert.deepEqual(await liveBoat(),touchEnd,'touch release stops sailing');
   await searchIsland('sample-lantern');const mobilePoint=await islandPoint('sample-lantern');
-  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:mobilePoint.x,y:mobilePoint.y,id:0}]});await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  await page.touchscreen.tap(mobilePoint.x,mobilePoint.y);
   await page.getByRole('dialog',{name:'Island information',exact:true}).waitFor();
-  const touchButton=await page.getByRole('button',{name:'Visit this island',exact:true}).boundingBox();
-  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:touchButton.x+touchButton.width/2,y:touchButton.y+touchButton.height/2,id:0}]});await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  await page.getByRole('button',{name:'Visit this island',exact:true}).tap();
   await editorReady();assert.equal(await page.getByRole('button',{name:'Orbit camera',exact:true}).isVisible(),true);
   assert.equal(await page.getByRole('region',{name:'Island editor'}).count(),0);
 
@@ -203,5 +223,5 @@ try{
   await migrationPage.reload();await migrationPage.waitForSelector('[data-testid="ocean-host"][data-ready="true"]');
   assert.equal(await migrationPage.evaluate(async()=>{const {localRepository}=await import('/src/services/localRepository.ts');return (await localRepository.list()).filter(entry=>entry.id==='legacy-prototype').length;}),1,'migration is idempotent');await migrationContext.close();
   assert.deepEqual(errors,[],'no browser runtime/shader errors');
-  console.log('PASS: keyboard/hold sailing, release/blur safety, typing isolation, island bounds avoidance, phone hold/tap input, ocean streaming/search/arrivals, actual hover/click visits, scenery isolation, IndexedDB drafts/reload/recovery, editor tools/history/pinch, nearby local placement, immutable visit snapshots, stable update addresses, multiple drafts, backups, restored ocean camera, concurrent allocation, sample edit protection, legacy migration, and mobile DOM. No visual checks or screenshots.');
+  console.log('PASS: no audio autoplay, sound enable/mute/resume/volume/cleanup, wake emission, shader/runtime checks, keyboard/hold sailing, release/blur safety, typing isolation, island bounds avoidance, phone hold/tap input, ocean streaming/search/arrivals, actual visits, scenery isolation, drafts/reload/recovery, editor tools/history/pinch, nearby stable local placement, immutable snapshots, multiple drafts, backups, restored ocean camera, concurrent allocation, sample protection, legacy migration, and mobile DOM. No visual checks or screenshots.');
 }catch(error){console.error('Browser errors:',errors);console.error('Current route:',page.url());console.error('Dialogs:',await page.getByRole('dialog').allTextContents());throw error;}finally{await browser.close();}
