@@ -31,7 +31,7 @@ export default function App(){
     void(async()=>{
       try{
         await localRepository.initialize();const [records,savedView]=await Promise.all([localRepository.list(),localRepository.readView()]);if(cancelled)return;setEntries(records);
-        if(getRoute()==='ocean'){
+        if(getRoute()==='ocean'||getRoute()==='regions'){
           const destinations:OceanDestination[]=records.flatMap(entry=>entry.siteId&&entry.publishedName?[{id:entry.id,siteId:entry.siteId,name:entry.publishedName,author:entry.publishedAuthor||entry.author,kind:entry.kind}]:[]);
           let previous:string|null=null;try{previous=sessionStorage.getItem('little-sea-stories.last-arrival');}catch{/* Arrival does not depend on session storage. */}
           const random=crypto.getRandomValues(new Uint32Array(1))[0]/4294967296;
@@ -47,7 +47,7 @@ export default function App(){
   useEffect(()=>{const change=()=>{setError('');setRoute(getRoute());};window.addEventListener('hashchange',change);return()=>window.removeEventListener('hashchange',change);},[]);
   useEffect(()=>{
     if(!initialized)return;const token=++openingRequest.current;
-    if(route==='ocean'){setOpened(null);return;}
+    if(route==='ocean'||route==='regions'){setOpened(null);return;}
     const match=/^island\/([a-zA-Z0-9-]+)(\/edit)?$/.exec(route);
     if(!match){setError('This address does not lead to a local island.');return;}
     const id=match[1],mode=match[2]?'edit':'visit';
@@ -82,8 +82,8 @@ export default function App(){
   const back=useCallback(()=>{void refresh();navigate('ocean');},[refresh]);
 
   if(error)return <div className="app"><div className="boot-water"/><div className="error-panel" role="alert"><span className="eyebrow">LITTLE SEA STORIES</span><h2>A small interruption.</h2><p>{error}</p><button className="primary-button" onClick={()=>{if(route!=='ocean'){setError('');navigate('ocean');}else location.reload();}}><ArrowLeft size={15}/>{route==='ocean'?'Try again':'Return to the sea'}</button><p className="notice">Existing prototype saves and local island data have not been cleared.</p></div></div>;
-  if(!initialized||route!=='ocean'&&(!opened||`island/${opened.id}${opened.mode==='edit'?'/edit':''}`!==route))return <div className="app"><div className="boot-water"/><div className="loading"><Waves size={28}/><span>Little Sea Stories</span><small>Gathering your little worlds…</small></div></div>;
-  if(route==='ocean')return <Ocean entries={entries} initialView={view.current} initialDestinationId={destinationId.current} onDestination={id=>{destinationId.current=id;}} onView={updateView} onCreate={()=>void create()} onVisit={id=>navigate(`island/${id}`)} onEdit={id=>navigate(`island/${id}/edit`)} creating={creating} message={message} clearMessage={()=>setMessage('')}/>;
+  if(!initialized||route!=='ocean'&&route!=='regions'&&(!opened||`island/${opened.id}${opened.mode==='edit'?'/edit':''}`!==route))return <div className="app"><div className="boot-water"/><div className="loading"><Waves size={28}/><span>Little Sea Stories</span><small>Gathering your little worlds…</small></div></div>;
+  if(route==='ocean'||route==='regions')return <Ocean entries={entries} initialView={view.current} initialDestinationId={destinationId.current} onDestination={id=>{destinationId.current=id;}} onView={updateView} onCreate={()=>void create()} onVisit={id=>navigate(`island/${id}`)} onEdit={id=>navigate(`island/${id}/edit`)} creating={creating} message={message} clearMessage={()=>setMessage('')} regionViewOpen={route==='regions'} onOpenRegion={()=>navigate('regions')} onCloseRegion={()=>navigate('ocean')}/>;
   if(!opened)return null;
   return <IslandEditor key={`${opened.id}:${opened.mode}`} initialIsland={opened.document} initialStarted={opened.entry.started} readOnly={opened.mode==='visit'} sample={opened.entry.kind==='sample'} address={opened.entry.siteId?addressFor(opened.entry.siteId):null} onSave={save} onStage={stage} onPlace={place} onBack={back} onEdit={opened.mode==='visit'&&opened.entry.kind==='local'?()=>navigate(`island/${opened.id}/edit`):undefined}/>;
 }

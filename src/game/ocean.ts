@@ -13,6 +13,7 @@ export const FAR_SHORE = { x: 345, z: -75 };
 export const OCEAN_HALF_HEIGHT = 19;
 export const OCEAN_MIN_ZOOM = 1;
 export const OCEAN_MAX_ZOOM = 2.6;
+export const WORLD_TRAVEL_LIMIT = 50000;
 
 export interface OceanView { x: number; z: number; zoom: number }
 export interface Site { id: string; cellX: number; cellZ: number; x: number; z: number; radius: number; seed: number; regionId: string }

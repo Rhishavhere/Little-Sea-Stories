@@ -2,6 +2,8 @@
 
 Read `docs/CONTEXT.md` first, then the relevant design document. Keep documentation current as meaningful decisions are made or implementation changes the plan.
 
+Three views now exist. Region View opens from the bottom-left map as a pale framed paper-map modal over visibly blurred Ocean View. Preserve the frame/palette. User explicitly rejected any whole-sea reveal: chart zoom-out stays regional, and its independent mouse/touch pan must not move the boat. Keep the same ocean renderer mounted/paused behind it. See docs/REGION_VIEW.md; #/regions is the modal route. Names remain seeded from 48 vocabulary combinations, with stable unique region IDs.
+
 Latest Git preference: the user will commit and push manually. Tell them when a tested checkpoint is ready and suggest a commit message. Do not retry Git writes or request permission changes; this supersedes earlier authorization to perform commits/pushes directly.
 
 The game is named Little Sea Stories. The user authorized implementation of the local ocean/game loop after accepting the Three.js editor. See `docs/LOCAL_SEA_MILESTONE.md`, `docs/MAIN_GAME_PLAN.md`, and `docs/IMPLEMENTATION.md`. Planning selections do not mean cloud services have been provisioned or spending authorized. Custom asset work remains deferred.

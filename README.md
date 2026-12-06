@@ -22,6 +22,7 @@ Open the local address printed by Vite (normally http://127.0.0.1:5173/). The se
 5. **Return to the sea** restores your ocean position. A fresh game entry starts near a randomly selected placed story; **Find another story** takes you near another one. Hold **WASD / arrows** or **press and hold toward a direction** to sail. The camera follows the smaller boat, which steers around island bounds. Ocean dragging/panning is removed; quick island taps and wheel/pinch zoom remain.
 6. **Search islands** accepts an island ID, shared island link, or address. **Use compass** points toward it without moving you; **Jump to neighborhood** arrives in nearby waters. The target stays highlighted until cleared. Search currently covers this device's local sea only.
 7. Use **Sound off** in the ocean footer to enable surf, occasional gull calls, rowing, and tap sounds; adjust the volume slider or mute again. Sound starts only after this explicit interaction. The new ocean art adds blended tropical water, reefs, fish, flying gulls, shoreline light, and a fading curved boat wake.
+8. The bottom-left **Region view** map opens a pale paper-chart modal over the blurred ocean. Pan with mouse/touch, zoom with wheel/pinch, and locate your boat. The chart shows neighborhood names and density rather than individual islands. Zoom-out stays regional to preserve discovery; there is no whole-sea reveal. Fold it or press Escape to return without moving your boat.
 
 For a phone on the same Wi-Fi, run `npm run dev:lan` and open the **Network** address Vite prints (port 5174). Keep the computer/server running. Browser-local saves are separate for each device and address; use Export/Import to move an island between them.
 
@@ -59,5 +60,6 @@ Start with [current context](docs/CONTEXT.md). It is the compact handoff for fut
 - [Ocean spacing, boat speed, and manual tuning](docs/OCEAN_TUNING.md)
 - [Ocean art, wake, wildlife, and sound](docs/OCEAN_ATMOSPHERE.md)
 - [Neighborhood grids, density math, addresses, and permanent scenery](docs/OCEAN_GEOGRAPHY.md)
+- [Region View, map art, controls, and procedural naming](docs/REGION_VIEW.md)
 
 These documents summarize a supplied ChatGPT conversation. User requirements, assistant proposals, and open questions are distinguished. Suggestions in that conversation are not automatically approved requirements.

@@ -73,6 +73,7 @@ export class OceanWorld {
   private heldSince = 0;
   private keys = new Set<string>();
   private controlsEnabled = true;
+  private overviewOpen=false;
   private obstacles: SeaBounds[] = [];
   private sailing = false;
   private pinchDistance = 0;
@@ -107,6 +108,7 @@ export class OceanWorld {
   }
   setDestination(id: string | null){this.selectedId=id;this.host.dataset.destinationId=id??'';this.guideKey='';this.rebuildMarkers();this.emitGuide();}
   setControlsEnabled(enabled: boolean){this.controlsEnabled=enabled;if(!enabled)this.onBlur();}
+  setOverviewOpen(open:boolean){this.overviewOpen=open;if(open)this.onBlur();}
   zoomBy(amount: number){this.desiredZoom=clamp(this.desiredZoom*amount,OCEAN_MIN_ZOOM,OCEAN_MAX_ZOOM);}
   goTo(x: number,z: number){this.onBlur();this.wake.reset();this.life.reset();this.target.set(clamp(x,-50000,50000),0,clamp(z,-50000,50000));this.callbacks.hover(null);this.updateCamera();this.stream();this.ensureWater();this.updateCamera();this.emitView();}
   arrive(view: OceanView){this.desiredZoom=clamp(view.zoom,OCEAN_MIN_ZOOM,OCEAN_MAX_ZOOM);this.goTo(view.x,view.z);}
@@ -324,7 +326,7 @@ export class OceanWorld {
   }
   private animate=(now: number)=>{
     if(this.disposed)return;const dt=Math.min((now-this.lastTime)/1000||.016,.05);this.lastTime=now;
-    if(!document.hidden){const t=this.reducedMotion?0:(now-this.time)/1000;
+    if(!document.hidden&&!this.overviewOpen){const t=this.reducedMotion?0:(now-this.time)/1000;
       this.ensureWater();this.moveBoat(dt,now);this.zoom+=(this.desiredZoom-this.zoom)*(this.reducedMotion?1:Math.min(1,dt*9));this.updateCamera();this.stream();this.emitView();this.emitGuide();this.updateWaterSites();this.water.material.uniforms.uTime.value=t;
       this.boat.rotation.y=this.reducedMotion?this.desiredHeading:easeBoatHeading(this.boat.rotation.y,this.desiredHeading,dt,BOAT_TURN_RESPONSE);
       this.boat.position.set(this.target.x,.12,this.target.z);this.focusMaterial.opacity=this.reducedMotion ? .5 : .42+Math.sin(t*1.8)*.14;
@@ -335,7 +337,7 @@ export class OceanWorld {
       this.audio.update(this.sailing);this.host.dataset.audioState=this.audio.state;this.host.dataset.wakePoints=String(this.wake.count);
       this.host.dataset.sailing=String(this.sailing);this.host.dataset.boatHeading=String(this.boat.rotation.y);this.host.dataset.boatX=String(this.target.x);this.host.dataset.boatZ=String(this.target.z);
       this.renderer.render(this.scene,this.camera);if(this.firstFrame){this.firstFrame=false;this.host.dataset.ready='true';this.callbacks.ready();}
-    }
+    }else if(!document.hidden)this.audio.update(false);
     this.frame=requestAnimationFrame(this.animate);
   };
   private disposeGeometries(group: THREE.Object3D){group.traverse(o=>{if(o instanceof THREE.Mesh)o.geometry.dispose();});}

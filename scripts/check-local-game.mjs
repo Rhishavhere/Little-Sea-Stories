@@ -53,6 +53,30 @@ try{
   assert.equal(await page.locator('[data-testid="ocean-host"]').getAttribute('data-owned-dock-count'),await page.locator('[data-testid="ocean-host"]').getAttribute('data-visitable-count'),'each loaded visitable island has a dock and flag');
   await page.reload();await oceanReady();const nextArrival=await page.evaluate(()=>sessionStorage.getItem('little-sea-stories.last-arrival'));assert.notEqual(nextArrival,firstArrival,'new entry starts near a different published destination');
 
+  // The atlas has its own pan/zoom camera and never sails or recreates the ocean.
+  const boatBeforeChart=await page.locator('[data-testid="ocean-host"]').evaluate(host=>({x:host.dataset.boatX,z:host.dataset.boatZ}));
+  await page.getByRole('button',{name:'Open region view',exact:true}).click();
+  await page.waitForSelector('[data-testid="region-canvas"][data-ready="true"]');assert.match(page.url(),/#\/regions$/);
+  const mapBox=await page.getByRole('dialog',{name:'Region view',exact:true}).boundingBox();assert.ok(mapBox.width<1440&&mapBox.height<900,'the chart opens as a smaller paper-map modal');
+  assert.equal(await page.locator('[data-testid="ocean-canvas"]').isVisible(),true,'the ocean stays visible behind the map');
+  assert.ok(await page.locator('.region-modal-backdrop').evaluate(element=>getComputedStyle(element).backdropFilter.includes('blur')),'the ocean backdrop is blurred');
+  const chart=page.locator('[data-testid="region-canvas"]');const mapBefore=await chart.getAttribute('data-map-x');
+  await page.mouse.move(700,450);await page.mouse.down();await page.mouse.move(900,520,{steps:6});await page.mouse.up();
+  assert.notEqual(await chart.getAttribute('data-map-x'),mapBefore,'chart can be freely dragged');
+  const chartScale=Number(await chart.getAttribute('data-half-height'));await page.mouse.wheel(0,-100);await page.waitForFunction(scale=>Number(document.querySelector('[data-testid="region-canvas"]').dataset.halfHeight)<scale,chartScale);
+  assert.ok(Number(await chart.getAttribute('data-half-height'))<chartScale,'chart wheel zoom works');
+  await page.keyboard.down('w');await page.waitForTimeout(200);await page.keyboard.up('w');
+  assert.deepEqual(await page.locator('[data-testid="ocean-host"]').evaluate(host=>({x:host.dataset.boatX,z:host.dataset.boatZ})),boatBeforeChart,'map navigation never moves the boat');
+  assert.equal(await page.getByRole('button',{name:'Show whole sea',exact:true}).count(),0,'there is no whole-sea reveal');
+  for(let i=0;i<5;i++)await page.getByRole('button',{name:'Zoom region map out',exact:true}).click();
+  await page.waitForFunction(()=>Number(document.querySelector('[data-testid="region-canvas"]').dataset.halfHeight)===1080);assert.ok(Number(await chart.getAttribute('data-half-height'))<=1080,'zoom-out preserves local discovery');
+  await page.getByRole('button',{name:'Locate my boat',exact:true}).click();await page.waitForFunction(x=>Number(document.querySelector('[data-testid="region-canvas"]').dataset.mapX)===Number(x),boatBeforeChart.x);
+  assert.equal(Number(await chart.getAttribute('data-map-x')),Number(boatBeforeChart.x));
+  await page.getByRole('button',{name:'Return to ocean view',exact:true}).click();await oceanReady();
+  assert.deepEqual(await page.locator('[data-testid="ocean-host"]').evaluate(host=>({x:host.dataset.boatX,z:host.dataset.boatZ})),boatBeforeChart,'return keeps the same ocean position');
+  await page.getByRole('button',{name:'Open region view',exact:true}).click();await page.waitForSelector('[data-testid="region-canvas"][data-ready="true"]');
+  await page.goBack();await page.getByRole('dialog',{name:'Region view',exact:true}).waitFor({state:'detached'});await oceanReady();
+
   await page.waitForTimeout(650);const compassOrigin=await seaView();
   const farId=nextArrival==='sample-tide'?'sample-lantern':'sample-tide';await searchIsland(farId,'compass');
   assert.deepEqual(await seaView(),compassOrigin,'compass does not teleport the player');
@@ -199,6 +223,17 @@ try{
 
   await page.setViewportSize({width:390,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
   assert.equal(await page.getByRole('button',{name:'Create an island',exact:true}).isVisible(),true);
+  await page.getByRole('button',{name:'Open region view',exact:true}).tap();await page.waitForSelector('[data-testid="region-canvas"][data-ready="true"]');
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,'region UI fits phone width');
+  const mobileChartX=await page.locator('[data-testid="region-canvas"]').getAttribute('data-map-x');
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:160,y:430,id:0}]});
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:240,y:490,id:0}]});await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await page.waitForFunction(before=>document.querySelector('[data-testid="region-canvas"]').dataset.mapX!==before,mobileChartX);
+  assert.notEqual(await page.locator('[data-testid="region-canvas"]').getAttribute('data-map-x'),mobileChartX,'phone drag pans the atlas');
+  const pinchScale=Number(await page.locator('[data-testid="region-canvas"]').getAttribute('data-half-height'));
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:140,y:430,id:0},{x:240,y:430,id:1}]});
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:110,y:430,id:0},{x:270,y:430,id:1}]});await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await page.waitForFunction(before=>Number(document.querySelector('[data-testid="region-canvas"]').dataset.halfHeight)<before,pinchScale);
+  assert.ok(Number(await page.locator('[data-testid="region-canvas"]').getAttribute('data-half-height'))<pinchScale,'phone pinch zooms the atlas');
+  await page.getByRole('button',{name:'Return to ocean view',exact:true}).tap();await oceanReady();
   await searchIsland('sample-lantern');const touchOrigin=await liveBoat();
   await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:325,y:610,id:0}]});await page.waitForTimeout(900);
   assert.equal(await page.locator('.sea-steer-cursor').isVisible(),true,'touch hold displays the boat cursor');
@@ -222,6 +257,7 @@ try{
   assert.deepEqual(migrated.document,legacy);assert.deepEqual(migrated.legacy,legacy,'the original prototype save is preserved');assert.ok(migrated.entries.find(entry=>entry.id==='legacy-prototype').siteId);
   await migrationPage.reload();await migrationPage.waitForSelector('[data-testid="ocean-host"][data-ready="true"]');
   assert.equal(await migrationPage.evaluate(async()=>{const {localRepository}=await import('/src/services/localRepository.ts');return (await localRepository.list()).filter(entry=>entry.id==='legacy-prototype').length;}),1,'migration is idempotent');await migrationContext.close();
+  const regionPage=await context.newPage();regionPage.on('pageerror',error=>errors.push(error.message));await regionPage.goto(url+'#/regions');await regionPage.waitForSelector('[data-testid="region-canvas"][data-ready="true"]');await regionPage.getByRole('button',{name:'Return to ocean view',exact:true}).click();await regionPage.waitForSelector('[data-testid="ocean-host"][data-ready="true"]');await regionPage.close();
   assert.deepEqual(errors,[],'no browser runtime/shader errors');
-  console.log('PASS: no audio autoplay, sound enable/mute/resume/volume/cleanup, wake emission, shader/runtime checks, keyboard/hold sailing, release/blur safety, typing isolation, island bounds avoidance, phone hold/tap input, ocean streaming/search/arrivals, actual visits, scenery isolation, drafts/reload/recovery, editor tools/history/pinch, nearby stable local placement, immutable snapshots, multiple drafts, backups, restored ocean camera, concurrent allocation, sample protection, legacy migration, and mobile DOM. No visual checks or screenshots.');
+  console.log('PASS: regional map modal/blur, local zoom cap/no whole-sea reveal, chart mouse/touch pan/pinch, boat preservation, browser Back/direct region routes, audio lifecycle, wake/shaders, sailing/stops/input isolation, bounds avoidance, phone visits, ocean discovery/search, local drafts/recovery, editor controls/history/pinch, stable allocation/snapshots, backups, migration, and mobile DOM. No visual checks or screenshots.');
 }catch(error){console.error('Browser errors:',errors);console.error('Current route:',page.url());console.error('Dialogs:',await page.getByRole('dialog').allTextContents());throw error;}finally{await browser.close();}

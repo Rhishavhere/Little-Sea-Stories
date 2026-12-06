@@ -110,4 +110,11 @@ This log distinguishes user direction from unapproved proposals. It summarizes t
 - Reserved islands remain ordinary noninteractive scenery with no dock/flag or ownership UI. They are not private/password-locked player islands. Existing placed bindings are grandfathered and never removed or relocated.
 - User asked how neighborhoods are calculated. OCEAN_GEOGRAPHY.md documents the implemented nested grids and continuous noise field, distinguishing square address regions from organic-looking density clusters. Backend allocation remains future work and must enforce the same reserve.
 
+## Region View and discovery
+
+- User established three views: Region View, Ocean View, and Island View. A small bottom-left map opens an independently pannable cartographic density/name view, excluding individual island details.
+- User clarified Region View must be a smaller modal with the ocean visibly blurred behind, retaining the pale paper-map border/frame. Implemented with the same mounted ocean and a separate 2D chart camera.
+- User explicitly rejected the initial whole-sea implementation choice because it weakens discovery. Removed that action and capped zoom-out to a multi-neighborhood scale. Free chart panning remains within the existing prototype travel bound; it does not sail or teleport the player.
+- Region names remain seeded combinations from the current 8 × 6 hardcoded vocabulary, reconstructed on demand. Display names can repeat; IDs are unique. No renaming is authorized by the question about naming.
+
 Update this log when the user chooses an option; update the context and relevant design document at the same time.

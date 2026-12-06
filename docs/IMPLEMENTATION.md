@@ -12,7 +12,9 @@ Latest controls/fixes: oceanSettings.ts now contains wildlife toggles, water sat
 
 Approximately 25% of procedural sites are now permanently reserved for scenery by a deterministic allocation policy. New placements skip these sites even on neighborhood exhaustion; existing bindings remain valid. See OCEAN_GEOGRAPHY.md for the reserve and exact cell/chunk/region/density math.
 
-Current checks pass: 30 domain/camera/geography/navigation/atmosphere tests, TypeScript/production build, and the expanded headless Edge game-loop suite including audio lifecycle, wake emission, keyboard/hold sailing, stops/blur/typing isolation, bounds avoidance, phone holds/taps, arrivals/search, docks/search-only highlights, touch visits, recovery journal, and legacy migration. Visual/listening review remains with the user. No accounts, cloud services, public publishing, or custom asset pipeline have been added. Local Place in sea is an explicit testing flow, not online publication.
+Region View is now a pale framed chart modal above the visibly blurred ocean, opened from the bottom-left map preview. Its independent mouse/touch pan, anchored zoom, labels/density art, boat location, and #/regions route preserve the ocean renderer and player position. Per user direction, there is no whole-sea reveal; zoom-out is capped to regional scale. See REGION_VIEW.md.
+
+Current checks pass: 34 domain/camera/geography/navigation/atmosphere/chart tests, TypeScript/production build, and the expanded headless Edge game-loop suite including regional modal/blur, discovery zoom cap, map pan/pinch, boat preservation, browser history/direct routes, audio, sailing, visits, drafts/recovery, editor controls, allocation, and migration. Visual/listening review remains with the user. No accounts, cloud services, public publishing, or custom asset pipeline have been added. Local Place in sea is an explicit testing flow, not online publication.
 
 ## Current milestone
 
