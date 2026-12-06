@@ -17,7 +17,7 @@ export const WORLD_TRAVEL_LIMIT = 50000;
 
 export interface OceanView { x: number; z: number; zoom: number }
 export interface Site { id: string; cellX: number; cellZ: number; x: number; z: number; radius: number; seed: number; regionId: string }
-export interface OceanDestination { id: string; siteId: string; name: string; author: string; kind: 'local' | 'sample' }
+export interface OceanDestination { id: string; siteId: string; name: string; author: string; kind: 'local' | 'sample' | 'online' }
 export interface SeaGuide { x: number; y: number; angle: number; onScreen: boolean; distance: number }
 
 export function randomAt(x: number, z: number, salt = 0): number {

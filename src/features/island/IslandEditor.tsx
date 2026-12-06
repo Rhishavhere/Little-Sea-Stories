@@ -1,7 +1,11 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowDownToLine, ArrowLeft, ArrowRight, Check, ChevronDown, Compass, Eye, Flag, Flower2, Hand, House, Info, Leaf, MapPin, Mountain, MoveUpRight, PanelLeftClose, PanelLeftOpen, Pencil, Plus, Redo2, RotateCcw, Sailboat, Save, Settings2, Shovel, Sprout, Sun, Trash2, Trees, Undo2, Upload, Volume2, VolumeX, Waves, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { clone, createIsland, History, MAX_OBJECTS, MAX_POINTS, OBJECTS, parseIsland, sample, SEA, uid, type Island, type ObjectKind, type StoryPoint, type Template, type Tool } from '../../game/island';
 import { World } from '../../game/World';
+import PublishPanel from './PublishPanel';
+import {Modal} from './Modal';
+import { clearPendingPublish } from '../../services/supabaseClient';
+import type { CloudReceipt } from '../../services/cloudProtocol';
 
 const templates: {id:Template;name:string;subtitle:string}[] = [
   {id:'haven',name:'Little haven',subtitle:'A soft shore. A place to begin.'},
@@ -20,24 +24,6 @@ const decorationTools: {id:ObjectKind;label:string;icon:typeof Trees}[] = [
   {id:'cottage',label:'Cottage',icon:House},{id:'bench',label:'Little bench',icon:Leaf},{id:'lighthouse',label:'Lighthouse',icon:Compass},{id:'dock',label:'Dock & boat',icon:Sailboat},
 ];
 
-function Modal({title,eyebrow,children,onClose,wide=false}: {title:string;eyebrow:string;children:ReactNode;onClose?:()=>void;wide?:boolean}) {
-  const panel=useRef<HTMLDivElement>(null);
-  const closeRef=useRef(onClose);closeRef.current=onClose;
-  useEffect(()=>{
-    const previous=document.activeElement as HTMLElement|null;
-    const root=panel.current;const first=root?.querySelector<HTMLElement>('input,textarea')??root?.querySelector<HTMLElement>('button');first?.focus();
-    const key=(e:KeyboardEvent)=>{
-      if(e.key==='Escape'&&closeRef.current){e.preventDefault();closeRef.current();}
-      if(e.key==='Tab'&&root){const nodes=[...root.querySelectorAll<HTMLElement>('button:not(:disabled),input,textarea,select,a[href]')];if(!nodes.length)return;const first=nodes[0],last=nodes[nodes.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}
-    };
-    document.addEventListener('keydown',key);return()=>{document.removeEventListener('keydown',key);previous?.focus();};
-  },[]);
-  return <div className="modal-backdrop"><div ref={panel} className={`modal ${wide?'modal-wide':''}`} role="dialog" aria-modal="true" aria-label={title}>
-    {onClose&&<button className="icon-button modal-close" onClick={onClose} aria-label="Close dialog"><X size={19}/></button>}
-    <span className="eyebrow">{eyebrow}</span><h2>{title}</h2>{children}
-  </div></div>;
-}
-
 interface EditorProps {
   initialIsland: Island;
   initialStarted: boolean;
@@ -46,19 +32,21 @@ interface EditorProps {
   address: string | null;
   onSave: (document: Island) => Promise<void>;
   onStage: (document: Island) => void;
-  onPlace: (document: Island) => Promise<void>;
   onBack: () => void;
   onEdit?: () => void;
+  online?: boolean;
+  onPublish: (document: Island) => Promise<CloudReceipt>;
+  onPreparePublish: () => void;
+  onVisitOnline: (id: string) => void;
 }
 
-export default function IslandEditor({initialIsland,initialStarted,readOnly,sample:sampleIsland,address,onSave,onStage,onPlace,onBack,onEdit}: EditorProps){
+export default function IslandEditor({initialIsland,initialStarted,readOnly,sample:sampleIsland,address,onSave,onStage,onBack,onEdit,online=false,onPublish,onPreparePublish,onVisitOnline}: EditorProps){
   const [island,setIsland]=useState(()=>clone(initialIsland));
   const islandRef=useRef(island);islandRef.current=island;
   const [started,setStarted]=useState(initialStarted);
   const [revision,setRevision]=useState(0);
   const dirty=useRef(false);
   const changeCounter=useRef(0);
-  const [placing,setPlacing]=useState(false);
   const history=useRef(new History());
   const strokeSnapshot=useRef<Island|null>(null);
   const [tool,setTool]=useState<Tool>('hand');
@@ -74,7 +62,8 @@ export default function IslandEditor({initialIsland,initialStarted,readOnly,samp
   const [error,setError]=useState('');
   const [toast,setToast]=useState('');
   const [saveState,setSaveState]=useState<'saved'|'saving'|'error'>('saved');
-  const [modal,setModal]=useState<'templates'|'note'|'point'|'help'|'settings'|null>(initialStarted||readOnly?null:'templates');
+  const [modal,setModal]=useState<'templates'|'note'|'point'|'help'|'settings'|'publish'|null>(initialStarted||readOnly?null:'templates');
+  const [publishBusy,setPublishBusy]=useState(false);
   const [chosenTemplate,setChosenTemplate]=useState<Template>('haven');
   const [draftName,setDraftName]=useState('Somewhere quiet');
   const [draftAuthor,setDraftAuthor]=useState(island.author);
@@ -177,11 +166,9 @@ export default function IslandEditor({initialIsland,initialStarted,readOnly,samp
   };
   const resetView=()=>{world.current?.resetCamera();};
   const leave=async()=>{if(await saveNow())onBack();};
-  const placeInSea=async()=>{
-    if(readOnly||placing)return;setPlacing(true);
-    try{await onPlace(clone(islandRef.current));dirty.current=false;}
-    catch(error){announce(error instanceof Error?error.message:'Your island could not be placed. The local draft is safe.');}
-    finally{setPlacing(false);}
+  const openPublish=async()=>{
+    if(readOnly||!started)return;
+    if(await saveNow()){onPreparePublish();setPreview(false);setTool('hand');setModal('publish');}
   };
   const chooseTemplate=()=>{
     if(started)history.current.checkpoint(islandRef.current);
@@ -204,8 +191,9 @@ export default function IslandEditor({initialIsland,initialStarted,readOnly,samp
       <button className="back-to-sea" onClick={()=>void leave()} aria-label="Return to the sea"><ArrowLeft size={17}/><span>The sea</span></button>
       <div className="top-divider"/><div className="project-label">Little Sea Stories</div>
       <div className="top-actions">
-        <span className="local-badge"><span/> {sampleIsland?'SAMPLE STORY':'ON THIS DEVICE'}</span>
-        {readOnly?onEdit&&<button className="mode-button" onClick={onEdit}><Pencil size={15}/> Edit island</button>:<><button className={`mode-button ${preview?'selected':''}`} onClick={()=>{setPreview(v=>!v);setTool('hand');}} disabled={!started} aria-pressed={preview}>{preview?<Pencil size={15}/>:<Eye size={16}/>}<span>{preview?'Back to creating':'Visit your island'}</span></button><button className="place-in-sea" onClick={()=>void placeInSea()} disabled={!started||placing}>{placing?'Placing…':address?'Update in local sea':'Place in local sea'}<Sailboat size={15}/></button></>}
+        <span className="local-badge"><span/> {online?'PUBLIC ISLAND':sampleIsland?'SAMPLE STORY':'ON THIS DEVICE'}</span>
+        {readOnly?onEdit&&<button className="mode-button" onClick={onEdit}><Pencil size={15}/> Edit island</button>:<><button className={`mode-button ${preview?'selected':''}`} onClick={()=>{setPreview(v=>!v);setTool('hand');}} disabled={!started} aria-pressed={preview}>{preview?<Pencil size={15}/>:<Eye size={16}/>}<span>{preview?'Back to creating':'Visit your island'}</span></button></>}
+        {!readOnly&&<button className="primary-button publish-button" disabled={!started} onClick={()=>void openPublish()}><Upload size={15}/> Publish</button>}
         <button className="icon-button help-button" onClick={()=>setModal('help')} aria-label="Help and controls"><Info size={19}/></button>
       </div>
     </header>
@@ -289,17 +277,21 @@ export default function IslandEditor({initialIsland,initialStarted,readOnly,samp
     </Modal>}
 
     {modal==='help'&&<Modal title="Take your time here." eyebrow="A SMALL FIELD GUIDE" onClose={()=>setModal(null)}>
-      <p className="modal-intro">Explore the sea, visit a story, or make a shore of your own. This local playtest keeps your islands on this device; sample stories are labeled.</p>
+      <p className="modal-intro">Explore the sea, visit a story, or make a shore of your own. Drafts stay on this device until you publish. Public islands and labeled sample stories come from the shared sea.</p>
       <div className="help-grid"><span>Look around</span><strong>Pan tool: left-drag. Hold Space or middle-drag to pan from any tool.</strong><span>Viewing angle</span><strong>Orbit tool: drag horizontally. In Pan mode, right-drag also orbits. Limited to 45° either side of the starting view; tilt stays fixed.</strong><span>Zoom</span><strong>Mouse wheel, pinch, or + / − buttons</strong><span>Shape terrain</span><strong>Select a brush, then click and drag</strong><span>Decorate</span><strong>Select an object, then click dry land</strong><span>Rotate next object</span><strong>R or the rotation button</strong><span>Undo / redo</span><strong>Ctrl / ⌘ Z · Ctrl / ⌘ Shift Z</strong><span>Try a visit</span><strong>“Visit your island” opens reading mode</strong></div>
-      <p className="notice">Two fingers zoom on touch screens; choose the hand tool to pan. Land beneath objects and story points is protected. Remove the object first to carve that shore.</p><p className="notice">Your island saves in this browser only. Export a backup in Settings. There are no accounts, public publishing, payments, or visitor comments yet.</p><button className="primary-button full-width" onClick={()=>setModal(null)}>Back to my little world <ArrowRight size={16}/></button>
+      <p className="notice">Two fingers zoom on touch screens; choose the hand tool to pan. Land beneath objects and story points is protected. Remove the object first to carve that shore.</p><p className="notice">Building saves locally. Publish signs you in and shares a snapshot online; later edits stay local until you publish again. Export a backup in Settings. Visitor comments and payments are not available yet.</p><button className="primary-button full-width" onClick={()=>setModal(null)}>Back to my little world <ArrowRight size={16}/></button>
     </Modal>}
 
     {modal==='settings'&&<Modal title="Keep your little world." eyebrow="ISLAND SETTINGS" onClose={()=>setModal(null)}>
-      <p className="modal-intro">A local island, for now. Export a copy before clearing browser data or moving to another device.</p>
+      <p className="modal-intro">{online?'You are visiting a public snapshot.':'Your editable island is kept on this device. Publish to share a snapshot online, and export a backup before clearing browser data.'}</p>
       <div className="settings-row"><span><strong>Story markers</strong><small>Show the points scattered across your island</small></span><button className={`toggle ${markers?'on':''}`} role="switch" aria-checked={markers} aria-label="Show story markers" onClick={()=>setMarkers(v=>!v)}><span/></button></div>
       <div className="settings-row"><span><strong>Reduced motion</strong><small>Still water, quiet trees, no flying birds</small></span><button className={`toggle ${reducedMotion?'on':''}`} role="switch" aria-checked={reducedMotion} aria-label="Reduced motion" onClick={()=>setReducedMotion(v=>!v)}><span/></button></div>
       <div className="settings-buttons"><button className="secondary-button" onClick={exportIsland}><ArrowDownToLine size={16}/> Export island</button>{!readOnly&&<button className="secondary-button" onClick={()=>importInput.current?.click()}><Upload size={16}/> Import backup</button>}</div>
-      {!readOnly&&<><p className="notice">Import replaces this draft and can be undone. Your placed island changes only when you update it in the local sea.</p><button className="new-island-button" onClick={()=>{setDraftName('Somewhere new');setModal('templates');}}><Plus size={17}/><span>Try another starting shore<small>Replace this draft with a new template</small></span><ChevronDown size={15}/></button></>}
+      {!readOnly&&<><p className="notice">Import replaces this draft and can be undone. Your public island changes only when you publish again.</p><button className="new-island-button" onClick={()=>{setDraftName('Somewhere new');setModal('templates');}}><Plus size={17}/><span>Try another starting shore<small>Replace this draft with a new template</small></span><ChevronDown size={15}/></button></>}
+    </Modal>}
+
+    {modal==='publish'&&!readOnly&&<Modal title="Let your story set sail." eyebrow="LITTLE SEA STORIES" onClose={publishBusy?undefined:()=>{clearPendingPublish();setModal(null);}}>
+      <PublishPanel document={island} onPublish={()=>onPublish(clone(islandRef.current))} onVisit={onVisitOnline} onBusyChange={setPublishBusy}/>
     </Modal>}
 
     {!readOnly&&<input hidden ref={importInput} type="file" accept=".json,application/json" aria-label="Import island file" onChange={async e=>{

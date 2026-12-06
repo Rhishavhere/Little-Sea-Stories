@@ -2,6 +2,8 @@
 
 Read `docs/CONTEXT.md` first, then the relevant design document. Keep documentation current as meaningful decisions are made or implementation changes the plan.
 
+Latest online milestone supersedes local-only rendering/publication notes below: user requested moving sample stories to Supabase and preparing the existing game for shared online play. Runtime discovery/search/arrivals/public visits use server data; no hardcoded/browser-created sample stories or local placements are public destinations. Preserve every existing local draft/snapshot; do not suggest clearing browser storage. Official Supabase SDK is installed. User reported migrations 001/002 smoke tests passed. Prepared 003/004 and discovery checks need manual SQL Editor application; no remote admin tools are connected. See docs/ONLINE_PLAYTEST.md. No paid resources or deployment were performed. Account approval stays server-side; local building requires no account and uploads happen only on explicit Publish.
+
 Three views now exist. Region View opens from the bottom-left map as a pale framed paper-map modal over visibly blurred Ocean View. Preserve the frame/palette. User explicitly rejected any whole-sea reveal: chart zoom-out stays regional, and its independent mouse/touch pan must not move the boat. Keep the same ocean renderer mounted/paused behind it. See docs/REGION_VIEW.md; #/regions is the modal route. Names remain seeded from 48 vocabulary combinations, with stable unique region IDs.
 
 Latest Git preference: the user will commit and push manually. Tell them when a tested checkpoint is ready and suggest a commit message. Do not retry Git writes or request permission changes; this supersedes earlier authorization to perform commits/pushes directly.

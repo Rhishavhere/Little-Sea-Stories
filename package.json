@@ -5,18 +5,24 @@
   "description": "A peaceful browser ocean of personal islands.",
   "license": "UNLICENSED",
   "type": "module",
-  "engines": { "node": ">=22.14.0" },
+  "engines": {
+    "node": ">=22.14.0"
+  },
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "dev:lan": "vite --host 0.0.0.0 --port 5174 --strictPort",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host 127.0.0.1",
     "typecheck": "tsc --noEmit",
-    "test": "node --experimental-strip-types --test tests/island.test.mjs tests/camera.test.mjs tests/ocean.test.mjs tests/oceanAtmosphere.test.mjs tests/regionMap.test.mjs tests/betaSites.test.mjs",
+    "test": "node --experimental-strip-types --test tests/island.test.mjs tests/camera.test.mjs tests/ocean.test.mjs tests/oceanAtmosphere.test.mjs tests/regionMap.test.mjs tests/betaSites.test.mjs tests/cloudProtocol.test.mjs tests/serverSamples.test.mjs",
+    "check:publish": "node --experimental-strip-types scripts/check-online-publish.mjs",
+    "check:discovery": "node --experimental-strip-types scripts/check-online-discovery.mjs",
     "db:sites": "node --experimental-strip-types scripts/generate-beta-sites.mjs",
-    "check:browser": "node scripts/check-browser.mjs"
+    "db:samples": "node --experimental-strip-types scripts/generate-server-samples.mjs",
+    "check:browser": "node --experimental-strip-types scripts/check-browser.mjs"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
     "lucide-react": "0.468.0",
     "react": "18.3.1",
     "react-dom": "18.3.1",

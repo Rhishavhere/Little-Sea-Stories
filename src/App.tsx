@@ -1,89 +1,156 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Waves } from 'lucide-react';
+﻿import {useCallback,useEffect,useRef,useState} from 'react';
+import type {Session} from '@supabase/supabase-js';
+import {ArrowLeft,Waves} from 'lucide-react';
 import IslandEditor from './features/island/IslandEditor';
+import PublishPanel from './features/island/PublishPanel';
+import {Modal} from './features/island/Modal';
 import Ocean from './features/ocean/Ocean';
-import { addressFor, chooseArrival, HOME, neighborhoodArrival, siteFromId, type OceanDestination, type OceanView } from './game/ocean';
-import type { Island } from './game/island';
-import { localRepository, type IslandEntry } from './services/localRepository';
+import {HOME,addressFor,neighborhoodArrival,regionAt,siteFromId,type OceanDestination,type OceanView} from './game/ocean';
+import type {Island} from './game/island';
+import {localRepository,type IslandEntry} from './services/localRepository';
+import {arrivalIsland,neighborhoodIslands,searchOnlineIsland,cloudLibrary,resumeCloudIsland,unpublishIsland,publishIsland,readOnlineIsland} from './services/onlineRepository';
+import {finishAuthReturn,getSupabase,isAuthReturn,rememberPublish} from './services/supabaseClient';
+import {uuidPattern,type CloudLibraryItem} from './services/cloudProtocol';
 
-interface OpenIsland { id:string; mode:'edit'|'visit'; document:Island; entry:IslandEntry }
-const homeView: OceanView={...HOME,zoom:1};
-
-function getRoute(){return location.hash.replace(/^#\/?/,'')||'ocean';}
+interface OpenIsland {id:string;mode:'edit'|'visit';document:Island;entry:IslandEntry;online?:boolean;sample?:boolean}
+const homeView:OceanView={...HOME,zoom:1};
+function getRoute(){return isAuthReturn()?'ocean':location.hash.replace(/^#\/?/,'')||'ocean';}
 function navigate(route:string){location.hash=`/${route}`;}
 
 export default function App(){
-  const [route,setRoute]=useState(getRoute);
-  const [initialized,setInitialized]=useState(false);
-  const [entries,setEntries]=useState<IslandEntry[]>([]);
-  const [opened,setOpened]=useState<OpenIsland|null>(null);
-  const [error,setError]=useState('');
-  const [creating,setCreating]=useState(false);
-  const [message,setMessage]=useState('');
-  const view=useRef<OceanView>({...homeView});
-  const viewTimer=useRef<number|undefined>(undefined);
-  const openingRequest=useRef(0);
-  const destinationId=useRef<string|null>(null);
-
+  const [route,setRoute]=useState(getRoute),[initialized,setInitialized]=useState(false);
+  const [entries,setEntries]=useState<IslandEntry[]>([]),[opened,setOpened]=useState<OpenIsland|null>(null);
+  const [error,setError]=useState(''),[creating,setCreating]=useState(false),[message,setMessage]=useState('');
+  const [session,setSession]=useState<Session|null>(null),[accountOpen,setAccountOpen]=useState(false),[accountBusy,setAccountBusy]=useState(false);
+  const [cloudItems,setCloudItems]=useState<CloudLibraryItem[]>([]),[libraryError,setLibraryError]=useState('');
+  const [catalogue,setCatalogue]=useState<OceanDestination[]>([]),[extra,setExtra]=useState<OceanDestination[]>([]);
+  const [seaError,setSeaError]=useState(''),[worldRefresh,setWorldRefresh]=useState(0),[count,setCount]=useState<number|null>(null);
+  const [regionId,setRegionId]=useState(regionAt(HOME.x,HOME.z));
+  const [jump,setJump]=useState<{view:OceanView;nonce:number}|null>(null);
+  const view=useRef<OceanView>({...homeView}),hasSailed=useRef(false);
+  const viewTimer=useRef<number|undefined>(undefined),openingRequest=useRef(0),destinationId=useRef<string|null>(null);
   const refresh=useCallback(async()=>{const records=await localRepository.list();setEntries(records);return records;},[]);
+  const addDestination=useCallback((d:OceanDestination)=>setExtra(old=>[...old.filter(i=>i.id!==d.id).slice(-19),d]),[]);
+  const refreshWorld=useCallback(()=>setWorldRefresh(n=>n+1),[]);
+
   useEffect(()=>{
     let cancelled=false;
     void(async()=>{
       try{
-        await localRepository.initialize();const [records,savedView]=await Promise.all([localRepository.list(),localRepository.readView()]);if(cancelled)return;setEntries(records);
-        if(getRoute()==='ocean'||getRoute()==='regions'){
-          const destinations:OceanDestination[]=records.flatMap(entry=>entry.siteId&&entry.publishedName?[{id:entry.id,siteId:entry.siteId,name:entry.publishedName,author:entry.publishedAuthor||entry.author,kind:entry.kind}]:[]);
-          let previous:string|null=null;try{previous=sessionStorage.getItem('little-sea-stories.last-arrival');}catch{/* Arrival does not depend on session storage. */}
-          const random=crypto.getRandomValues(new Uint32Array(1))[0]/4294967296;
-          const arrival=chooseArrival(destinations,previous,random),site=arrival?siteFromId(arrival.siteId):null;
-          if(arrival&&site){view.current=neighborhoodArrival(site);try{sessionStorage.setItem('little-sea-stories.last-arrival',arrival.id);}catch{/* Optional freshness memory. */}}
-        }else if(savedView)view.current=savedView;
+        const authRoute=await finishAuthReturn();if(cancelled)return;if(authRoute)setRoute(authRoute);
+        await localRepository.initialize();const [records,savedView]=await Promise.all([localRepository.list(),localRepository.readView()]);
+        if(cancelled)return;setEntries(records);
+        if(getRoute()!=='ocean'&&savedView){view.current=savedView;setRegionId(regionAt(savedView.x,savedView.z));}
         setInitialized(true);
-      }
-      catch(error){if(!cancelled)setError(error instanceof Error?error.message:'This browser could not open your local islands.');}
-    })();
-    return()=>{cancelled=true;};
+        if(getRoute()==='ocean'){
+          try{
+            let previous:string|null=null;try{previous=sessionStorage.getItem('little-sea-stories.last-arrival');}catch{/* Optional. */}
+            const arrival=await arrivalIsland(previous);if(cancelled)return;
+            if(arrival){
+              addDestination(arrival);const site=siteFromId(arrival.siteId);
+              if(site&&!hasSailed.current&&getRoute()==='ocean'){
+                const next=neighborhoodArrival(site);view.current=next;setRegionId(site.regionId);setJump({view:next,nonce:Date.now()});
+              }
+              try{sessionStorage.setItem('little-sea-stories.last-arrival',arrival.id);}catch{/* Optional. */}
+            }
+          }catch(e){if(!cancelled)setSeaError(e instanceof Error?e.message:'The shared sea is unavailable. Your drafts are safe.');}
+        }
+      }catch(e){if(!cancelled)setError(e instanceof Error?e.message:'This browser could not open your islands.');}
+    })();return()=>{cancelled=true;};
+  },[addDestination]);
+  useEffect(()=>{
+    try{
+      const client=getSupabase();let alive=true;
+      void client.auth.getSession().then(({data})=>{if(alive)setSession(data.session);}).catch(()=>{});
+      const {data:{subscription}}=client.auth.onAuthStateChange((_event,next)=>{if(alive)setSession(next);});
+      return()=>{alive=false;subscription.unsubscribe();};
+    }catch{/* Local drafts remain usable without online configuration. */}
   },[]);
-  useEffect(()=>{const change=()=>{setError('');setRoute(getRoute());};window.addEventListener('hashchange',change);return()=>window.removeEventListener('hashchange',change);},[]);
+  useEffect(()=>{const change=()=>{
+    // Confirmation links may reuse this tab with only a fragment navigation.
+    // Reload so the SDK consumes the new callback before the hash router does.
+    if(isAuthReturn()){location.reload();return;}
+    setError('');setOpened(null);setRoute(getRoute());
+  };window.addEventListener('hashchange',change);return()=>window.removeEventListener('hashchange',change);},[]);
+  const seaOpen=route==='ocean'||route==='regions';
+  useEffect(()=>{
+    if(!initialized||!seaOpen)return;
+    const controller=new AbortController();
+    void neighborhoodIslands(regionId,controller.signal).then(rows=>{if(!controller.signal.aborted){
+      setCatalogue(rows);setSeaError('');
+      const match=/^r(-?\d+)_(-?\d+)$/.exec(regionId);
+      if(match)setExtra(old=>old.filter(item=>{const region=/^r(-?\d+)_(-?\d+)$/.exec(siteFromId(item.siteId)?.regionId??'');return !region||Math.abs(Number(region[1])-Number(match[1]))>1||Math.abs(Number(region[2])-Number(match[2]))>1;}));
+    }}).catch(e=>{if(!controller.signal.aborted)setSeaError(e instanceof Error?e.message:'Nearby stories could not be loaded.');});
+    try{void getSupabase().rpc('sea_counts').then(({data,error})=>{if(!controller.signal.aborted&&!error&&Number.isSafeInteger(data?.publishedIslands))setCount(data.publishedIslands);});}catch{/* Optional public count. */}
+    return()=>controller.abort();
+  },[initialized,regionId,worldRefresh,seaOpen]);
+  useEffect(()=>{if(!initialized)return;const timer=window.setInterval(refreshWorld,30000);return()=>window.clearInterval(timer);},[initialized,refreshWorld]);
+  const accountId=session?.user.id;
+  useEffect(()=>{
+    let alive=true;setCloudItems([]);setLibraryError('');
+    if(accountId)void cloudLibrary(accountId).then(rows=>{if(alive)setCloudItems(rows);}).catch(e=>{if(alive)setLibraryError(e instanceof Error?e.message:'Account islands could not be loaded.');});
+    return()=>{alive=false;};
+  },[accountId,worldRefresh]);
   useEffect(()=>{
     if(!initialized)return;const token=++openingRequest.current;
-    if(route==='ocean'||route==='regions'){setOpened(null);return;}
+    if(seaOpen){setOpened(null);return;}
     const match=/^island\/([a-zA-Z0-9-]+)(\/edit)?$/.exec(route);
-    if(!match){setError('This address does not lead to a local island.');return;}
+    if(!match){setError('This address does not lead to an island.');return;}
     const id=match[1],mode=match[2]?'edit':'visit';
     void(async()=>{
       try{
-        const entry=(await localRepository.list()).find(entry=>entry.id===id);
-        if(!entry)throw new Error('This island is not on this device. Local addresses do not work across devices yet.');
-        if(mode==='edit'&&entry.kind!=='local')throw new Error('Sample islands are read-only. Create your own shore to start building.');
-        const document=await localRepository.read(id,mode==='edit'?'draft':'publication');
-        if(token===openingRequest.current)setOpened({id,mode,document,entry});
-      }catch(error){if(token===openingRequest.current)setError(error instanceof Error?error.message:'This island could not be opened.');}
+        if(mode==='visit'){
+          if(!uuidPattern.test(id))throw new Error('This is an old device-only address. Your local drafts are still in My islands. Public islands use their published share links.');
+          const {document,siteId,isSample}=await readOnlineIsland(id);
+          if(token===openingRequest.current)setOpened({id,mode,document,entry:{id,kind:'local',name:document.name,author:document.author,publishedName:document.name,publishedAuthor:document.author,siteId,started:true,origin:{...HOME},createdAt:'',updatedAt:'',placedAt:null},online:true,sample:isSample});
+        }else{
+          const entry=(await localRepository.list()).find(e=>e.id===id&&e.kind==='local');
+          if(!entry)throw new Error('This draft is not on this device. Sign in from My islands to open an account copy.');
+          const document=await localRepository.read(id,'draft');
+          if(token===openingRequest.current)setOpened({id,mode,document,entry});
+        }
+      }catch(e){if(token===openingRequest.current)setError(e instanceof Error?e.message:'This island could not be opened.');}
     })();
-  },[initialized,route]);
+  },[initialized,route,seaOpen]);
   useEffect(()=>()=>window.clearTimeout(viewTimer.current),[]);
   useEffect(()=>{if(!message)return;const timer=window.setTimeout(()=>setMessage(''),7500);return()=>window.clearTimeout(timer);},[message]);
-
   const updateView=useCallback((next:OceanView)=>{
-    view.current=next;window.clearTimeout(viewTimer.current);viewTimer.current=window.setTimeout(()=>{void localRepository.saveView(next).catch(()=>{});},450);
+    if(Math.hypot(next.x-view.current.x,next.z-view.current.z)>.1)hasSailed.current=true;
+    view.current=next;setRegionId(regionAt(next.x,next.z));window.clearTimeout(viewTimer.current);
+    viewTimer.current=window.setTimeout(()=>{void localRepository.saveView(next).catch(()=>{});},450);
   },[]);
   const create=useCallback(async()=>{
     if(creating)return;setCreating(true);
     try{const entry=await localRepository.createDraft(view.current);await refresh();navigate(`island/${entry.id}/edit`);}
-    catch(error){setMessage(error instanceof Error?error.message:'Your draft could not be started.');}
+    catch(e){setMessage(e instanceof Error?e.message:'Your draft could not be started.');}
     finally{setCreating(false);}
   },[creating,refresh]);
   const activeId=opened?.id??'';
-  const save=useCallback(async(document:Island)=>{await localRepository.saveDraft(activeId,document);await refresh();},[activeId,refresh]);
-  const stage=useCallback((document:Island)=>localRepository.stageDraft(activeId,document),[activeId]);
-  const place=useCallback(async(document:Island)=>{
-    const entry=await localRepository.placeInSea(activeId,document);await refresh();const site=siteFromId(entry.siteId!);if(site)view.current=neighborhoodArrival(site);destinationId.current=null;setMessage(`Your island is nearby: ${addressFor(entry.siteId!)}. Saved in this local sea only.`);navigate('ocean');
-  },[activeId,refresh]);
-  const back=useCallback(()=>{void refresh();navigate('ocean');},[refresh]);
-
-  if(error)return <div className="app"><div className="boot-water"/><div className="error-panel" role="alert"><span className="eyebrow">LITTLE SEA STORIES</span><h2>A small interruption.</h2><p>{error}</p><button className="primary-button" onClick={()=>{if(route!=='ocean'){setError('');navigate('ocean');}else location.reload();}}><ArrowLeft size={15}/>{route==='ocean'?'Try again':'Return to the sea'}</button><p className="notice">Existing prototype saves and local island data have not been cleared.</p></div></div>;
-  if(!initialized||route!=='ocean'&&route!=='regions'&&(!opened||`island/${opened.id}${opened.mode==='edit'?'/edit':''}`!==route))return <div className="app"><div className="boot-water"/><div className="loading"><Waves size={28}/><span>Little Sea Stories</span><small>Gathering your little worlds…</small></div></div>;
-  if(route==='ocean'||route==='regions')return <Ocean entries={entries} initialView={view.current} initialDestinationId={destinationId.current} onDestination={id=>{destinationId.current=id;}} onView={updateView} onCreate={()=>void create()} onVisit={id=>navigate(`island/${id}`)} onEdit={id=>navigate(`island/${id}/edit`)} creating={creating} message={message} clearMessage={()=>setMessage('')} regionViewOpen={route==='regions'} onOpenRegion={()=>navigate('regions')} onCloseRegion={()=>navigate('ocean')}/>;
+  const save=useCallback(async(d:Island)=>{await localRepository.saveDraft(activeId,d);await refresh();},[activeId,refresh]);
+  const stage=useCallback((d:Island)=>localRepository.stageDraft(activeId,d),[activeId]);
+  const back=useCallback(()=>{void refresh();refreshWorld();navigate('ocean');},[refresh,refreshWorld]);
+  const resumeCloud=useCallback(async(id:string)=>{
+    try{const localId=await resumeCloudIsland(id);await refresh();navigate(`island/${localId}/edit`);}
+    catch(e){setMessage(e instanceof Error?e.message:'The account island could not be opened.');}
+  },[refresh]);
+  const publish=useCallback(async(d:Island)=>{
+    const receipt=await publishIsland(activeId,d);
+    if(receipt.siteId)addDestination({id:receipt.id,siteId:receipt.siteId,name:d.name,author:d.author,kind:'online'});
+    refreshWorld();return receipt;
+  },[activeId,addDestination,refreshWorld]);
+  const unpublish=async(id:string)=>{
+    await unpublishIsland(id);setCatalogue(old=>old.filter(i=>i.id!==id));setExtra(old=>old.filter(i=>i.id!==id));
+    refreshWorld();setMessage('Your island is no longer public. Its address and your saved work are kept.');
+  };
+  const destinations=[...new Map([...extra,...catalogue].map(item=>[item.id,item])).values()];
+  if(error)return <div className="app"><div className="boot-water"/><div className="error-panel" role="alert"><span className="eyebrow">LITTLE SEA STORIES</span><h2>A small interruption.</h2><p>{error}</p><button className="primary-button" onClick={()=>{if(route!=='ocean'){setError('');navigate('ocean');}else location.reload();}}><ArrowLeft size={15}/>{route==='ocean'?'Try again':'Return to the sea'}</button><p className="notice">Your existing local drafts and backups have not been cleared.</p></div></div>;
+  if(!initialized||!seaOpen&&(!opened||`island/${opened.id}${opened.mode==='edit'?'/edit':''}`!==route))return <div className="app"><div className="boot-water"/><div className="loading"><Waves size={28}/><span>Little Sea Stories</span><small>Gathering your little worlds…</small></div></div>;
+  if(seaOpen)return <>
+    <Ocean entries={entries} destinations={destinations} cloudItems={cloudItems} accountEmail={session?.user.email??null} onAccount={()=>setAccountOpen(true)} accountOpen={accountOpen} libraryError={libraryError} seaError={seaError} onRetry={refreshWorld} publishedCount={count} onResumeCloud={id=>void resumeCloud(id)} onUnpublish={unpublish} onSearch={async query=>{const result=await searchOnlineIsland(query);if(result)addDestination(result);return result;}} onVoyage={async previous=>{const result=await arrivalIsland(previous);if(result)addDestination(result);return result;}} jump={jump}
+      initialView={view.current} initialDestinationId={destinationId.current} onDestination={id=>{destinationId.current=id;}} onView={updateView} onCreate={()=>void create()} onVisit={id=>navigate(`island/${id}`)} onEdit={id=>navigate(`island/${id}/edit`)} creating={creating} message={message} clearMessage={()=>setMessage('')} regionViewOpen={route==='regions'} onOpenRegion={()=>navigate('regions')} onCloseRegion={()=>navigate('ocean')}/>
+    {accountOpen&&<Modal title="Your little sea stories." eyebrow="YOUR ACCOUNT" onClose={accountBusy?undefined:()=>setAccountOpen(false)}><PublishPanel accountOnly onBusyChange={setAccountBusy}/></Modal>}
+  </>;
   if(!opened)return null;
-  return <IslandEditor key={`${opened.id}:${opened.mode}`} initialIsland={opened.document} initialStarted={opened.entry.started} readOnly={opened.mode==='visit'} sample={opened.entry.kind==='sample'} address={opened.entry.siteId?addressFor(opened.entry.siteId):null} onSave={save} onStage={stage} onPlace={place} onBack={back} onEdit={opened.mode==='visit'&&opened.entry.kind==='local'?()=>navigate(`island/${opened.id}/edit`):undefined}/>;
+  const ownCloud=cloudItems.find(i=>i.id===opened.id);
+  return <IslandEditor key={`${opened.id}:${opened.mode}`} initialIsland={opened.document} initialStarted={opened.entry.started} readOnly={opened.mode==='visit'} sample={opened.sample??false} online={opened.online} address={opened.online&&opened.entry.siteId?addressFor(opened.entry.siteId):null} onSave={save} onStage={stage} onBack={back} onEdit={ownCloud?()=>void resumeCloud(ownCloud.id):undefined} onPreparePublish={()=>rememberPublish(activeId)} onPublish={publish} onVisitOnline={id=>navigate(`island/${id}`)}/>;
 }

@@ -1,6 +1,6 @@
 # Supabase connection status and setup
 
-The user created project `mytviukyrrrarjtsniic`, at `https://mytviukyrrrarjtsniic.supabase.co`, and supplied its browser publishable key. Client settings are saved in ignored `.env.local`; `.env.example` provides the variable names. The pre-existing `.env` is preserved. Repository SQL migrations are now prepared (see ONLINE_DATABASE.md), but no remote schema has been applied and no browser Supabase client/account flow is implemented yet.
+The user created project `mytviukyrrrarjtsniic`, at `https://mytviukyrrrarjtsniic.supabase.co`, and supplied its browser publishable key. Client settings are saved in ignored `.env.local`; `.env.example` provides the variable names. The pre-existing `.env` is preserved. The user reported initial SQL smoke tests passed. The game now integrates the official SDK and online publishing/discovery/account flow; new migrations 003/004 still require manual application. See ONLINE_PLAYTEST.md for current instructions. No administrative connection is exposed to this conversation.
 
 ## Two different connections
 

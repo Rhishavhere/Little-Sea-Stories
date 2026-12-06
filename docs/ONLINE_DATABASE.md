@@ -2,9 +2,9 @@
 
 ## Status and scope
 
-User chose the browser SQL Editor route, without MCP. These are prepared repository migrations, not an applied remote schema. Project: `mytviukyrrrarjtsniic`. Existing `.env.local` contains client settings; no administrative secrets are needed in chat.
+User chose the browser SQL Editor route, without MCP. Project: `mytviukyrrrarjtsniic`. The user reported the 001/002 smoke tests passed. New discovery/sample migrations 003/004 are prepared but have not been confirmed applied. Existing `.env.local` contains client settings; no administrative secrets are needed in chat. See [ONLINE_PLAYTEST.md](ONLINE_PLAYTEST.md) for the current setup steps.
 
-This milestone prepares Auth-backed ownership, private cloud saves, explicit public snapshots, summaries, permanent automatic addresses, invited-beta write admission, moderation hiding, and counts. It does not change the working game yet. Frontend Auth/SDK/upload/discovery integration follows after applying and verifying the SQL. Guestbooks, reporting UI, private/invite-only islands, payments, uploads, and real-time boats remain future milestones; their tables are deliberately not speculative scaffolding here.
+This milestone provides Auth-backed ownership, private cloud saves, explicit public snapshots, summaries, permanent automatic addresses, invited-beta write admission, moderation hiding, and counts. Frontend integration now uses the official Supabase SDK, email/password account access at Publish, a server-backed ocean/search/arrival flow, public links, an account library, and unpublishing. Guestbooks, reporting UI, private/invite-only islands, payments, uploads, and real-time boats remain future milestones.
 
 ## Run these files in order
 
@@ -14,11 +14,11 @@ Open your project in the Supabase website, select **SQL Editor**, create a new q
 2. [202612060002_beta_sites.sql](../supabase/migrations/202612060002_beta_sites.sql): 524 trusted eligible sites from the existing world-v1 generator. This file is safe to rerun; it never overwrites coordinates.
 3. [online_islands.sql](../supabase/tests/online_islands.sql): transactional smoke tests. Expected last result: `PASS: online island smoke tests; fixtures rolled back`. Creates three temporary test Auth users in the transaction and rolls back every fixture. It sends no emails. Use the new development project; a real collision with a fixture UUID intentionally fails. If a test errors, run `ROLLBACK;` and retain the error for diagnosis.
 
-No database migrations have been run by the agent. Local runtime testing limitations and verification results are recorded below; these SQL Editor tests must pass before connecting testers.
+No database migrations have been run by the agent. The user reported the original island smoke tests passed; this is user-provided remote verification, distinct from the agent's local tests. Do not rerun migration 001. Next apply 003, 004 and discovery verification as described in ONLINE_PLAYTEST.md.
 
 The smoke test deliberately creates a session-local temporary scratch table, `lss_test_data`, without RLS, then grants the simulated roles access to that fixture. If SQL Editor warns about this table, choose **Run without RLS** for this test script only. Auto-enabling RLS would block the fixture accesses and invalidate the tests. Every actual game table has RLS enabled by migration 001. All test updates are scoped to fixture rows/users, and the transaction ends in rollback.
 
-First application reported a PL/pgSQL syntax error at the sample-range `CASE` comparison in migration 001. Both `CASE` expressions are now parenthesized so their internal `THEN` tokens are not read as the end of the enclosing `IF` condition. After that failed transactional attempt, run `ROLLBACK;` and rerun the entire corrected migration 001, then continue with 002 and the smoke tests. No successful remote application has been confirmed yet.
+Historical fix: first application reported a PL/pgSQL syntax error at the sample-range `CASE` comparison in migration 001. Both `CASE` expressions were parenthesized, and test UPDATEs were restricted to fixture users. The user subsequently reported a successful smoke-test run.
 
 ## What is stored
 
@@ -63,7 +63,7 @@ supabase.rpc('sea_counts'); // { publishedIslands }, not a human/player count
 supabase.from('islands').select('id,local_id,revision,site_id,updated_at');
 ```
 
-Next integration must add pagination, region-bound query caching, eligible published-island arrivals, and explicit zero-publication fallback. There are no fabricated remote islands: the beta ocean starts empty until an invited creator publishes. Existing browser-local sample mode can remain a clearly labeled fallback, not remote content.
+The current integration adds bounded pagination, neighborhood metadata reads, server-selected arrivals and explicit empty/offline handling. There are no fabricated remote islands. Migration 004 seeds the three administrator-managed sample stories, and the browser no longer creates sample islands. Local sample/placement backups remain stored but never become shared destinations automatically.
 
 ## Geography and allocation
 

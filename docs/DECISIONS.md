@@ -128,4 +128,12 @@ This log distinguishes user direction from unapproved proposals. It summarizes t
 - First schema preserves the editor's versioned document format, local-before-account editing, explicit publishing, permanent automatic addresses, and server-side invited-beta admission. Prepared code is documented in ONLINE_DATABASE.md.
 - Implementation defaults for the small beta: one configurable cloud island per approved account, a bounded generated site pool near the existing home area, random allocation among seven nearest free eligible sites. These support the requested nearby tests; they are not final global allocation/paywall decisions.
 
+## Shared online game and server sample stories
+
+- User reported the original online-island SQL smoke tests passed. They then requested the existing game be prepared for online play and sample islands moved to Supabase instead of browser/code-generated runtime content.
+- Implemented official Supabase SDK integration, email/password signup/sign-in at Publish, account library/resume, explicit snapshot publishing, shared summaries/search/random arrival, direct public visits, unpublishing, and public story counts. No walking/rendering/art direction changes.
+- Browser sample creation and production local-placement buttons are removed. Old drafts, snapshots and legacy saves remain preserved; never advise clearing storage as migration. Local building/autosave stays open without an account. Account creation alone never uploads authored data.
+- Prepared migrations 003/004: sample marker, server-selected arrivals, and three actual server sample snapshots. Samples are administrator-seeded ownerless sample rows, not fake Auth users or tester-owned creations. Normal island rows still require a real account owner; client direct writes stay denied. New migrations require manual SQL Editor application.
+- No actual service signup/publication, SMTP changes, paid resources or deployment have been performed by the agent. SQL/real account/device checks remain separate from mocked browser verification. See ONLINE_PLAYTEST.md for the runbook and release boundaries.
+
 Update this log when the user chooses an option; update the context and relevant design document at the same time.

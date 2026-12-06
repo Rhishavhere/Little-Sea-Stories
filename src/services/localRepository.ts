@@ -1,5 +1,6 @@
-import { clone, createIsland, parseIsland, STORAGE_KEY, uid, type Island, type Template } from '../game/island';
-import { allocateNearby, FAR_SHORE, HOME, OCEAN_MAX_ZOOM, OCEAN_MIN_ZOOM, type OceanView } from '../game/ocean';
+import { clone, createIsland, parseIsland, STORAGE_KEY, uid, type Island } from '../game/island';
+import { allocateNearby, HOME, OCEAN_MAX_ZOOM, OCEAN_MIN_ZOOM, type OceanView } from '../game/ocean';
+import { parseReceipt, type CloudBinding } from './cloudProtocol';
 
 export interface IslandEntry {
   id: string;
@@ -68,21 +69,8 @@ export class LocalIslandRepository {
     const marker = await request(tx.objectStore('settings').get('initialized'));
     if (marker) { await done; return; }
     const taken = new Set<string>();
-    const seeds: { id: string; template: Template; name: string; author: string; note: string; origin: {x:number;z:number} }[] = [
-      { id: 'sample-lantern', template: 'haven', name: 'The light we leave', author: 'The lighthouse keeper', note: 'The light stays on, even when nobody is expected.\n\nThere is a kind of hope in that.\n\nIf you found this shore today, consider this a small welcome.', origin: HOME },
-      { id: 'sample-garden', template: 'crescent', name: 'A garden for no reason', author: 'A patient gardener', note: 'Nothing here needs to be useful.\n\nThe flowers can simply be flowers. The bench can simply wait.\n\nYou can simply be here.', origin: HOME },
-      { id: 'sample-tide', template: 'wildflower', name: 'Letters to the tide', author: 'A traveler from the next shore', note: 'Somewhere beyond the familiar water, there is always another little story.\n\nI left this one here so the crossing would have somewhere to end.', origin: FAR_SHORE },
-    ];
-    for (const seed of seeds) {
-      const doc = createIsland(seed.template, seed.name); doc.author = seed.author; doc.note = seed.note;
-      if (seed.id === 'sample-garden') doc.objects = doc.objects.filter(o => o.kind !== 'lighthouse');
-      if (seed.id === 'sample-tide') doc.objects = doc.objects.filter(o => o.kind !== 'cottage');
-      doc.points = [{ id: uid(), x: -3, z: 1, title: 'A small thing to remember', text: 'You do not have to go very far to find something worth keeping.' }];
-      const entry = makeEntry(seed.id, doc, seed.origin, 'sample');
-      const site = allocateNearby(taken, seed.id, seed.origin); taken.add(site.id);
-      Object.assign(entry, { siteId: site.id, publishedName: doc.name, publishedAuthor: doc.author, placedAt: entry.createdAt });
-      tx.objectStore('entries').put(entry); tx.objectStore('publications').put({ id: entry.id, document: doc });
-    }
+    // Server sample stories are fetched from Supabase, never recreated per browser.
+    // Existing local samples/snapshots remain stored as historical backups.
     let legacy: Island | null = null;
     try { const raw = localStorage.getItem(STORAGE_KEY); if (raw) legacy = parseIsland(raw); } catch { /* Preserve the original legacy data without overwriting it. */ }
     if (legacy) {
@@ -117,6 +105,13 @@ export class LocalIslandRepository {
     if (!entry || entry.kind !== 'local') { tx.abort(); await done; throw new Error('Only your local islands can be edited.'); }
     tx.objectStore('entries').put({ ...entry, name: checked.name, author: checked.author, started: true, updatedAt: new Date().toISOString() });
     tx.objectStore('drafts').put({ id, document: checked }); await done; this.clearMatchingRecovery(id,checked);
+  }
+  async restoreCloudDraft(id:string,document:Island):Promise<void> {
+    const checked=parseIsland(JSON.stringify(document)),db=await this.open();
+    const tx=db.transaction(['entries','drafts'],'readwrite'),done=completed(tx);
+    const existing=await request(tx.objectStore('entries').get(id));
+    if(existing){await done;return;}
+    tx.objectStore('entries').add(makeEntry(id,checked));tx.objectStore('drafts').add({id,document:checked});await done;
   }
   async placeInSea(id: string, document: Island): Promise<IslandEntry> {
     const checked = parseIsland(JSON.stringify(document)); const db = await this.open();
@@ -157,6 +152,18 @@ export class LocalIslandRepository {
   async saveView(value: OceanView): Promise<void> {
     const db = await this.open(); const tx = db.transaction('settings', 'readwrite'); const done = completed(tx);
     tx.objectStore('settings').put({ key: 'ocean-view', value: { ...value } }); await done;
+  }
+  async readCloudBinding(ownerId:string,localId:string): Promise<CloudBinding|null> {
+    const db = await this.open(); const tx = db.transaction('settings','readonly');
+    const row = await request<{key:string;value:CloudBinding}|undefined>(tx.objectStore('settings').get(`cloud:${ownerId}:${localId}`));
+    if (!row) return null;
+    if (row.value.ownerId !== ownerId || row.value.localId !== localId) throw new Error('This cloud save belongs to another account.');
+    return {...row.value,receipt:parseReceipt(row.value.receipt)};
+  }
+  async saveCloudBinding(value:CloudBinding): Promise<void> {
+    const db = await this.open(); const tx = db.transaction('settings','readwrite'); const done = completed(tx);
+    tx.objectStore('settings').put({key:`cloud:${value.ownerId}:${value.localId}`,value:{...value,receipt:parseReceipt(value.receipt)}});
+    await done;
   }
 }
 
