@@ -59,6 +59,7 @@ export default function Ocean({entries,destinations,cloudItems,accountEmail,acco
   const summaries=destinations;
   const [searching,setSearching]=useState(false),[searchError,setSearchError]=useState(''),[voyaging,setVoyaging]=useState(false);
   const [unpublishId,setUnpublishId]=useState<string|null>(null),[unpublishing,setUnpublishing]=useState(false),[libraryActionError,setLibraryActionError]=useState('');
+  const [libraryNavigating,setLibraryNavigating]=useState(false);
   const searchRequest=useRef(0);
   const initialSummaries=useRef(summaries),initialCamera=useRef(initialView);
   useEffect(()=>{
@@ -90,6 +91,16 @@ export default function Ocean({entries,destinations,cloudItems,accountEmail,acco
     const site=siteFromId(destination.siteId);if(jump&&site)world.current?.arrive(neighborhoodArrival(site));
   };
   const clearTarget=()=>{setTargetId(null);callbacks.current.onDestination(null);};
+  const navigateToMine=async(id:string,jump:boolean)=>{
+    if(libraryNavigating)return;setLibraryNavigating(true);setLibraryActionError('');
+    try{
+      // Resolve through public discovery, including islands outside loaded neighborhoods.
+      const destination=await onSearch(id);
+      if(!destination)throw new Error('This island is no longer public. Refresh My islands and try again.');
+      select(destination,jump);setLibrary(false);
+    }catch(e){setLibraryActionError(e instanceof Error?e.message:'Your island could not be reached. Please try again.');}
+    finally{setLibraryNavigating(false);}
+  };
   const newVoyage=async()=>{
     if(voyaging)return;setVoyaging(true);
     try{const arrival=await onVoyage(targetId);if(arrival)select(arrival,true,false);}
@@ -161,7 +172,7 @@ export default function Ocean({entries,destinations,cloudItems,accountEmail,acco
       {libraryActionError&&<p className="notice" role="alert">{libraryActionError}</p>}
       <div className="library-entries">{cloudItems.map(entry=><article key={entry.id}>
         <span className="eyebrow">{entry.isPublic?'PUBLISHED IN THE SHARED SEA':'PRIVATE ACCOUNT COPY'}</span><h3>{entry.name}</h3><p>{entry.siteId?addressFor(entry.siteId):'No public address yet'}</p>
-        <div><button onClick={()=>onResumeCloud(entry.id)} aria-label={`Open account island ${entry.name}`}><PencilIcon/>Continue building</button>{entry.isPublic&&<><button onClick={()=>onVisit(entry.id)}><EyeIcon/>Visit</button><button onClick={()=>void copyAddress(islandShareUrl(entry.id,location.href))}><Copy size={12}/>Copy link</button><button onClick={()=>setUnpublishId(entry.id)}>Unpublish</button></>}</div>
+        <div><button onClick={()=>onResumeCloud(entry.id)} aria-label={`Open account island ${entry.name}`}><PencilIcon/>Continue building</button>{entry.isPublic&&<><button onClick={()=>onVisit(entry.id)}><EyeIcon/>Visit</button><button disabled={libraryNavigating} onClick={()=>void navigateToMine(entry.id,false)} aria-label={`Use compass for ${entry.name}`}><Compass size={13}/>Compass</button><button disabled={libraryNavigating} onClick={()=>void navigateToMine(entry.id,true)} aria-label={`Jump to neighborhood of ${entry.name}`}><MapPin size={13}/>Jump to neighborhood</button><button onClick={()=>void copyAddress(islandShareUrl(entry.id,location.href))}><Copy size={12}/>Copy link</button><button onClick={()=>setUnpublishId(entry.id)}>Unpublish</button></>}</div>
         {unpublishId===entry.id&&<div className="library-unpublish"><p>Hide this island from visitors? Its address and your work will be kept.</p><button disabled={unpublishing} onClick={()=>void hideIsland(entry.id)}>{unpublishing?'Hiding?':'Yes, unpublish'}</button><button disabled={unpublishing} onClick={()=>setUnpublishId(null)}>Keep published</button></div>}
         {entry.siteId&&<small className="library-id">ID: {entry.id}</small>}
       </article>)}</div>
@@ -174,7 +185,7 @@ export default function Ocean({entries,destinations,cloudItems,accountEmail,acco
     {!ready&&!error&&<div className="loading"><Waves size={25}/><span>A little sea is waking up…</span></div>}
     {message&&<div className="toast sea-toast" role="status"><Leaf size={16}/><span>{message}</span><button className="icon-button" onClick={clearMessage} aria-label="Dismiss message"><X size={14}/></button></div>}
     {error&&<div className="error-panel" role="alert"><h2>The sea needs a moment.</h2><p>{error}</p><button className="primary-button" onClick={()=>location.reload()}>Try again</button></div>}
-    {regionViewOpen&&<RegionView boat={chartBoat} initialView={chartView.current??chartOverview(chartBoat.x,chartBoat.z)} onView={next=>{chartView.current=next;}} onClose={onCloseRegion}/>}
+    {regionViewOpen&&<RegionView boat={chartBoat} publishedIslands={cloudItems.filter(item=>item.isPublic)} initialView={chartView.current??chartOverview(chartBoat.x,chartBoat.z)} onView={next=>{chartView.current=next;}} onClose={onCloseRegion}/>}
   </div>;
 }
 

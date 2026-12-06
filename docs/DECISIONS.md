@@ -136,4 +136,10 @@ This log distinguishes user direction from unapproved proposals. It summarizes t
 - Prepared migrations 003/004: sample marker, server-selected arrivals, and three actual server sample snapshots. Samples are administrator-seeded ownerless sample rows, not fake Auth users or tester-owned creations. Normal island rows still require a real account owner; client direct writes stay denied. New migrations require manual SQL Editor application.
 - No actual service signup/publication, SMTP changes, paid resources or deployment have been performed by the agent. SQL/real account/device checks remain separate from mocked browser verification. See ONLINE_PLAYTEST.md for the runbook and release boundaries.
 
+## Personal island navigation and chart flags
+
+- User requested Compass/Jump to neighborhood in My islands in addition to direct visits, and showing their published islands on the regional map.
+- Published account entries now offer both navigation options using server public discovery. Compass leaves the boat in place; Jump arrives in nearby water and highlights the target. Private/unpublished copies remain excluded from these public actions.
+- The chart now shows the signed-in player's own published-island flags at real visible chart positions. This is an explicit exception to its previous geography-only content, not permission to show every user's individual island or reveal the whole sea. Click centers the chart only; the boat and regional zoom limits stay intact. Names appear on hover/focus; unpublished/hidden/local drafts do not get personal flags.
+
 Update this log when the user chooses an option; update the context and relevant design document at the same time.

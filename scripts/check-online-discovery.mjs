@@ -21,6 +21,12 @@ const boat=()=>page.locator('[data-testid="ocean-host"]').evaluate(el=>({x:Numbe
 try{
   await page.goto(base);await ready(page);await page.waitForTimeout(600);
   const origin=await boat();assert.ok(Math.abs(origin.x-farSite.x)>1000);
+  await page.getByRole('button',{name:'My islands',exact:false}).click();
+  await page.getByRole('button',{name:`Use compass for ${doc.name}`,exact:true}).click();
+  await page.getByRole('status',{name:`Compass toward ${doc.name}`}).waitFor();
+  assert.deepEqual(await boat(),origin,'My islands compass must not move the boat');
+  assert.equal(await page.getByRole('complementary',{name:'My islands',exact:true}).count(),0,'Choosing a library route closes the library');
+  await page.getByRole('button',{name:'Clear destination',exact:true}).click();
   await page.getByRole('button',{name:'Search islands',exact:true}).click();
   await page.getByLabel('Island address or ID').fill(farId);await page.getByRole('button',{name:'Find island',exact:true}).click();
   await page.getByRole('heading',{name:doc.name,exact:true}).waitFor();
@@ -30,13 +36,38 @@ try{
   await page.getByRole('button',{name:'Search islands',exact:true}).click();
   await page.getByRole('button',{name:'Jump to neighborhood',exact:false}).click();
   await page.waitForFunction(({x,z})=>{const host=document.querySelector('[data-testid="ocean-host"]');return Math.hypot(Number(host.dataset.boatX)-x,Number(host.dataset.boatZ)-z)<30;},{x:farSite.x,z:farSite.z});
+  // A fresh arrival is back near the sample neighborhood; route to the distant account island through My islands.
+  await page.reload();await ready(page);
+  await page.waitForFunction(x=>Math.abs(Number(document.querySelector('[data-testid="ocean-host"]').dataset.boatX)-x)>1000,farSite.x);
+  await page.getByRole('button',{name:'My islands',exact:false}).click();
+  await page.getByRole('button',{name:`Jump to neighborhood of ${doc.name}`,exact:true}).click();
+  await page.waitForFunction(({x,z})=>{const host=document.querySelector('[data-testid="ocean-host"]');return Math.hypot(Number(host.dataset.boatX)-x,Number(host.dataset.boatZ)-z)<30;},{x:farSite.x,z:farSite.z});
+  assert.equal(await page.locator('[data-testid="world-host"]').count(),0,'Library jump arrives in the ocean instead of visiting directly');
+  const beforeMap=await boat();
+  await page.getByRole('button',{name:'Open region view',exact:true}).click();
+  const ownFlag=page.getByRole('button',{name:`Your published island: ${doc.name}`,exact:true});
+  await ownFlag.waitFor();assert.equal(await page.locator('.chart-owned-island').count(),1,'Only the signed-in owner publications get personal chart flags');
+  await ownFlag.click();
+  await page.waitForFunction(x=>Number(document.querySelector('[data-testid="region-canvas"]').dataset.mapX)===x,farSite.x);
+  assert.deepEqual(await boat(),beforeMap,'Centering an island flag changes only the chart camera');
+  await page.setViewportSize({width:390,height:844});await ownFlag.waitFor();
+  await page.waitForFunction(()=>document.querySelector('[data-testid="region-canvas"]').clientWidth<390);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+  await page.getByRole('button',{name:'Return to ocean view',exact:true}).click();
+  assert.deepEqual(await boat(),beforeMap,'Folding the chart preserves boat position');
+  await page.setViewportSize({width:1440,height:900});
   await page.getByRole('button',{name:'My islands',exact:false}).click();
   const card=page.locator('.library-entries article').filter({has:page.getByRole('heading',{name:doc.name,exact:true})});
   await card.getByRole('button',{name:'Unpublish',exact:true}).click();
   await card.getByRole('button',{name:'Yes, unpublish',exact:true}).click();
   await page.getByText('Your island is no longer public.',{exact:false}).waitFor();
   assert.equal(server.publications.get(farId).listed,false);
+  await page.waitForFunction(()=>!document.querySelector('[aria-label="Use compass for A faraway account story"]'));
   await page.getByRole('button',{name:'Close my islands',exact:true}).click();
+  await page.getByRole('button',{name:'Open region view',exact:true}).click();
+  await page.waitForSelector('[data-testid="region-canvas"][data-ready="true"]');
+  assert.equal(await page.locator('.chart-owned-island').count(),0,'Unpublished account islands leave the chart');
+  await page.getByRole('button',{name:'Return to ocean view',exact:true}).click();
   await page.getByRole('button',{name:'Search islands',exact:true}).click();
   await page.getByLabel('Island address or ID').fill(farId);await page.getByRole('button',{name:'Find island',exact:true}).click();
   await page.getByText('No public island matches that address.',{exact:false}).waitFor();
@@ -62,5 +93,5 @@ try{
   await offlinePage.waitForTimeout(800);
   assert.equal(await offlinePage.evaluate(async()=>{const {localRepository}=await import('/src/services/localRepository.ts');return (await localRepository.list()).filter(e=>e.name==='An offline draft').length;}),1);
   await offline.close();assert.deepEqual(errors,[]);
-  console.log('PASS: global server search outside loaded neighborhood, compass/jump, owner-confirmed unpublish/search/direct-read removal, empty catalogue without browser samples, and offline local drafting. Supabase mocked; no remote writes/screenshots.');
+  console.log('PASS: global search, My islands compass/jump, published owner chart flags/centering/phone resize with boat preservation, unpublish flag/search/direct-read removal, empty catalogue without browser samples, and offline local drafting. Supabase mocked; no remote writes/screenshots.');
 }finally{await browser.close();}

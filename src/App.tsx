@@ -86,8 +86,11 @@ export default function App(){
   },[initialized,regionId,worldRefresh,seaOpen]);
   useEffect(()=>{if(!initialized)return;const timer=window.setInterval(refreshWorld,30000);return()=>window.clearInterval(timer);},[initialized,refreshWorld]);
   const accountId=session?.user.id;
+  const libraryOwner=useRef<string|undefined>(undefined);
   useEffect(()=>{
-    let alive=true;setCloudItems([]);setLibraryError('');
+    let alive=true;setLibraryError('');
+    // Keep personal chart flags steady through refreshes; clear on account changes.
+    if(libraryOwner.current!==accountId){libraryOwner.current=accountId;setCloudItems([]);}
     if(accountId)void cloudLibrary(accountId).then(rows=>{if(alive)setCloudItems(rows);}).catch(e=>{if(alive)setLibraryError(e instanceof Error?e.message:'Account islands could not be loaded.');});
     return()=>{alive=false;};
   },[accountId,worldRefresh]);
@@ -140,6 +143,7 @@ export default function App(){
   },[activeId,addDestination,refreshWorld]);
   const unpublish=async(id:string)=>{
     await unpublishIsland(id);setCatalogue(old=>old.filter(i=>i.id!==id));setExtra(old=>old.filter(i=>i.id!==id));
+    setCloudItems(old=>old.map(item=>item.id===id?{...item,isPublic:false}:item));
     refreshWorld();setMessage('Your island is no longer public. Its address and your saved work are kept.');
   };
   const destinations=[...new Map([...extra,...catalogue].map(item=>[item.id,item])).values()];

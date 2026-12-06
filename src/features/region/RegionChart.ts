@@ -35,6 +35,7 @@ export class RegionChart {
   }
   zoom(factor:number,point={x:this.width/2,y:this.height/2}){this.view=zoomChart(this.view,factor,point,this.width,this.height);this.invalidate();}
   locate(){this.view={...this.view,x:this.boat.x,z:this.boat.z};this.invalidate();}
+  locateIsland(x:number,z:number){this.view=clampChart({...this.view,x,z});this.invalidate();}
   private local(x:number,y:number){const rect=this.canvas.getBoundingClientRect();return {x:x-rect.left,y:y-rect.top};}
   private pair(){const points=[...this.pointers.values()];return {mid:{x:(points[0].x+points[1].x)/2,y:(points[0].y+points[1].y)/2},distance:Math.hypot(points[0].x-points[1].x,points[0].y-points[1].y)};}
   private onDown=(event:PointerEvent)=>{

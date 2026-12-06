@@ -40,12 +40,17 @@ The vocabulary is hardcoded; the assignment is procedural and deterministic. The
 
 ## Files and checks
 
+Latest user-requested exception to the geography-only chart: the signed-in player's own published islands appear as small paper-colored flags at their real chart coordinates. Other users' individual islands, local drafts, and unpublished/hidden account islands are not added. Flags appear only inside the current chart viewport; there is no fit-all/whole-sea view. Hover/focus reveals the name, and clicking centers the chart on that island without changing zoom or boat position. Markers track pan/zoom/resize and account/publication changes. The paper frame and regional zoom cap remain unchanged.
+
+My islands now offers Compass and Jump to neighborhood alongside Visit for published account islands. These resolve through the same public server search as normal discovery, including islands outside loaded neighborhoods. Compass does not move the boat; Jump arrives in nearby water and highlights the destination. The library closes after choosing navigation, and private/unpublished copies have no public navigation actions.
+
 - `src/game/regionMap.ts`: independent chart projection, pan, anchored zoom, local zoom limits, and bounded label selection.
 - `src/features/region/RegionChart.ts`: event-driven 2D canvas and pointer/pinch/wheel/keyboard controls; no perpetual animation loop.
 - `src/features/region/RegionView.tsx`: modal, controls, focus handling, and bottom-left preview button.
 - `src/features/region/region.css`: pale chart art, frame, blurred backdrop, and responsive sizing.
 - `src/features/ocean/Ocean.tsx` / `src/App.tsx`: three-view routing and boat-preserving handoff.
 - `tests/regionMap.test.mjs`: projection round-trips, independent pan, zoom anchoring, discovery zoom cap, bounds, and stable labels.
+- `scripts/check-online-discovery.mjs`: verifies My islands compass/jump, owner-only published chart flags, chart-only centering, phone resize, boat preservation, and removal after unpublishing, using mocked Supabase. These checks, all 40 Node tests and the production build passed for this change.
 - `scripts/check-local-game.mjs`: actual chart open/drag/zoom, modal/backdrop presence, absent whole-sea action, boat preservation, browser Back, phone pan/pinch, and direct chart routes, alongside existing game-loop checks.
 
 The user owns visual review. Automated checks read runtime/DOM behavior without screenshots; they do not establish that the illustrated map meets the user's artistic expectations.
