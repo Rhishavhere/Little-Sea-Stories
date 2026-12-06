@@ -100,8 +100,8 @@ begin
   foreach k in array array['heights','grass'] loop
     for n in select value from jsonb_array_elements(d->k) loop
       if jsonb_typeof(n) <> 'number' then raise exception 'INVALID_SAMPLE' using errcode = '22023'; end if;
-      if (n::text)::numeric < case when k = 'grass' then 0 else -1 end
-        or (n::text)::numeric > case when k = 'grass' then 1 else 3 end then
+      if (n::text)::numeric < (case when k = 'grass' then 0 else -1 end)
+        or (n::text)::numeric > (case when k = 'grass' then 1 else 3 end) then
         raise exception 'INVALID_SAMPLE' using errcode = '22023';
       end if;
     end loop;

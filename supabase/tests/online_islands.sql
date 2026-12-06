@@ -8,7 +8,9 @@ insert into auth.users(id,email) values
   ('da000000-0000-4000-8000-000000000003','lss-test-c@example.invalid');
 insert into lss_private.beta_members(user_id,island_limit) values
   ('da000000-0000-4000-8000-000000000001',1), ('da000000-0000-4000-8000-000000000002',1);
-create temp table lss_test_data(document jsonb, ack jsonb, other_ack jsonb);
+-- Session-local test scratchpad, deliberately shared with the simulated test roles.
+-- Not a persistent public API table; do not auto-enable RLS on this fixture.
+create temp table lss_test_data(fixture_id integer primary key default 1 check (fixture_id = 1), document jsonb, ack jsonb, other_ack jsonb);
 insert into lss_test_data(document) select jsonb_build_object(
   'version',1,'name','SQL test shore','author','Test traveler','note','Temporary test', 'template','haven',
   'heights',(select jsonb_agg(0.5) from generate_series(1,9409)),
@@ -52,7 +54,7 @@ set local role authenticated;
 select pg_temp.lss_expect_error($q$select public.save_island('bad', document || '{"owner_id":"forged"}',0,true) from lss_test_data$q$,'22023');
 select pg_temp.lss_expect_error($q$select public.save_island('bad', jsonb_set(document,'{heights,0}','null'),0,true) from lss_test_data$q$,'22023');
 select pg_temp.lss_expect_error($q$select public.save_island('bad', jsonb_set(document,'{objects}','[{"id":"x","kind":"script","x":0,"z":0,"rotation":0,"scale":1}]'),0,true) from lss_test_data$q$,'22023');
-update lss_test_data set ack = public.save_island('draft',document,0,true);
+update lss_test_data set ack = public.save_island('draft',document,0,true) where fixture_id = 1;
 do $$ begin
   if (select ack->>'revision' from lss_test_data) <> '1' then raise exception 'Wrong first revision'; end if;
   if (select ack->>'siteId' from lss_test_data) is null then raise exception 'Missing address'; end if;
@@ -61,8 +63,8 @@ do $$ begin
 end $$;
 select pg_temp.lss_expect_error($q$select public.save_island('second',document,0,true) from lss_test_data$q$,'P0001');
 select pg_temp.lss_expect_error($q$select public.save_island('draft',jsonb_set(document,'{note}','"stale"'),0,true) from lss_test_data$q$,'40001');
-select pg_temp.lss_expect_error('update public.islands set owner_id = gen_random_uuid()','42501');
-select pg_temp.lss_expect_error('update public.island_publications set hidden_by_moderator = false','42501');
+select pg_temp.lss_expect_error('update public.islands set owner_id = gen_random_uuid() where owner_id = auth.uid()','42501');
+select pg_temp.lss_expect_error($q$update public.island_publications set hidden_by_moderator = false where island_id = (select (ack->>'id')::uuid from lss_test_data)$q$,'42501');
 reset role;
 
 -- Another invited account cannot read/edit A's private document or unpublish it.
@@ -70,15 +72,17 @@ select set_config('request.jwt.claims','{"sub":"da000000-0000-4000-8000-00000000
 set local role authenticated;
 do $$ begin if (select count(*) from public.islands) <> 0 then raise exception 'Private draft leaked'; end if; end $$;
 select pg_temp.lss_expect_error($q$select public.unpublish_island((ack->>'id')::uuid) from lss_test_data$q$,'42501');
-update lss_test_data set other_ack = public.save_island('draft',document,0,true);
+update lss_test_data set other_ack = public.save_island('draft',document,0,true) where fixture_id = 1;
 do $$ begin if (select ack->>'siteId' = other_ack->>'siteId' from lss_test_data) then raise exception 'Address collision'; end if; end $$;
 reset role;
 
 -- Local-draft upload is private, publication changes only on explicit publish.
-update public.islands set updated_at = now() - interval '10 seconds';
+update public.islands set updated_at = now() - interval '10 seconds'
+  where owner_id in ('da000000-0000-4000-8000-000000000001'::uuid,
+    'da000000-0000-4000-8000-000000000002'::uuid);
 select set_config('request.jwt.claims','{"sub":"da000000-0000-4000-8000-000000000001","is_anonymous":false}',true);
 set local role authenticated;
-update lss_test_data set ack = public.save_island('draft',jsonb_set(document,'{note}','"private work"'),1,false);
+update lss_test_data set ack = public.save_island('draft',jsonb_set(document,'{note}','"private work"'),1,false) where fixture_id = 1;
 do $$ begin
   if (select document->>'note' from public.island_publications where island_id = (select (ack->>'id')::uuid from lss_test_data)) <> 'Temporary test' then
     raise exception 'Draft silently changed publication';

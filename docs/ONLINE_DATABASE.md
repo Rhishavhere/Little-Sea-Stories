@@ -16,6 +16,10 @@ Open your project in the Supabase website, select **SQL Editor**, create a new q
 
 No database migrations have been run by the agent. Local runtime testing limitations and verification results are recorded below; these SQL Editor tests must pass before connecting testers.
 
+The smoke test deliberately creates a session-local temporary scratch table, `lss_test_data`, without RLS, then grants the simulated roles access to that fixture. If SQL Editor warns about this table, choose **Run without RLS** for this test script only. Auto-enabling RLS would block the fixture accesses and invalidate the tests. Every actual game table has RLS enabled by migration 001. All test updates are scoped to fixture rows/users, and the transaction ends in rollback.
+
+First application reported a PL/pgSQL syntax error at the sample-range `CASE` comparison in migration 001. Both `CASE` expressions are now parenthesized so their internal `THEN` tokens are not read as the end of the enclosing `IF` condition. After that failed transactional attempt, run `ROLLBACK;` and rerun the entire corrected migration 001, then continue with 002 and the smoke tests. No successful remote application has been confirmed yet.
+
 ## What is stored
 
 | Record | Read access | Writes |
