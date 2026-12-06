@@ -12,7 +12,8 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host 127.0.0.1",
     "typecheck": "tsc --noEmit",
-    "test": "node --experimental-strip-types --test tests/island.test.mjs tests/camera.test.mjs tests/ocean.test.mjs tests/oceanAtmosphere.test.mjs tests/regionMap.test.mjs",
+    "test": "node --experimental-strip-types --test tests/island.test.mjs tests/camera.test.mjs tests/ocean.test.mjs tests/oceanAtmosphere.test.mjs tests/regionMap.test.mjs tests/betaSites.test.mjs",
+    "db:sites": "node --experimental-strip-types scripts/generate-beta-sites.mjs",
     "check:browser": "node scripts/check-browser.mjs"
   },
   "dependencies": {

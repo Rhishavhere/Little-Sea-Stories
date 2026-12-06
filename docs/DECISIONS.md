@@ -117,4 +117,15 @@ This log distinguishes user direction from unapproved proposals. It summarizes t
 - User explicitly rejected the initial whole-sea implementation choice because it weakens discovery. Removed that action and capped zoom-out to a multi-neighborhood scale. Free chart panning remains within the existing prototype travel bound; it does not sail or teleport the player.
 - Region names remain seeded combinations from the current 8 × 6 hardcoded vocabulary, reconstructed on demand. Display names can repeat; IDs are unique. No renaming is authorized by the question about naming.
 
+## Organic paper-cut frame
+
+- User supplied inspos/map.jpg and requested only its frame/edge style. Both the outer paper silhouette and inner map opening now have independent stable irregular cuts, a pale paper rim, sparse fiber marks, and a silhouette-following shadow.
+- Preserve map artwork, regional discovery limits, and controls. Frame contours adapt to viewport size, without per-frame random movement. User owns visual review; automated verification checks resize/clipping and input without screenshots.
+
+## Browser-managed Supabase setup
+
+- User chose to continue without the desktop app/MCP: prepare repository SQL files and apply them through Supabase SQL Editor. They authorized preparing the first database work while away; no remote connection or applied migration is implied.
+- First schema preserves the editor's versioned document format, local-before-account editing, explicit publishing, permanent automatic addresses, and server-side invited-beta admission. Prepared code is documented in ONLINE_DATABASE.md.
+- Implementation defaults for the small beta: one configurable cloud island per approved account, a bounded generated site pool near the existing home area, random allocation among seven nearest free eligible sites. These support the requested nearby tests; they are not final global allocation/paywall decisions.
+
 Update this log when the user chooses an option; update the context and relevant design document at the same time.

@@ -14,6 +14,8 @@ The user explicitly rejected revealing the whole sea: it would weaken discovery.
 
 Frame clarification: the opened map has a visibly thicker pale paper frame, 14 px on desktop and 10 px on phones, with a fine inner ink rule. This applies to the modal itself, rather than only the small ocean map button.
 
+Latest frame direction supersedes the straight rim: user supplied `inspos/map.jpg` and requested only its cut-paper border style, including both inner and outer cuts. The modal now uses independent stable irregular contours for its outer clip and inner frame opening, a pale paper SVG rim with sparse fibers, and a shadow that follows the cut silhouette. Frame geometry adapts to desktop/phone dimensions (roughly 20 px / 14 px inset before edge variation). The chart artwork, geography, and controls are unchanged. `ChartPaperFrame.tsx` and `paperCutGeometry.ts` own this decoration; the reference image is not embedded or distributed.
+
 ## Interaction and boundaries
 
 The small map at Ocean View's bottom left opens Region View. It appears as a framed paper map with the existing ocean visible through a blurred backdrop. Drag with mouse or one finger to pan; wheel/pinch or +/- controls zoom. Arrow keys pan while the chart canvas has focus. Locate my boat recenters the chart. Fold map, Escape, or tapping the backdrop closes it. Keyboard focus stays within the modal.
